@@ -13,77 +13,225 @@ local lp = PL.LocalPlayer
 local FPS_CAP = 15
 local SAVE_FILE = "check_acc_result.txt"
 
-local function getGuiParent()
-    local ok, g = pcall(function() return gethui and gethui() end)
-    if ok and g then return g end
-    if pcall(function() return CG.Name end) then return CG end
-    return lp and lp:WaitForChild("PlayerGui", 10)
+local function getGuiTargets()
+    local targets = {}
+    local okH, h = pcall(function() return gethui and gethui() end)
+    if okH and h then table.insert(targets, h) end
+    if pcall(function() return CG.Name end) then table.insert(targets, CG) end
+    local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
+    if pg then table.insert(targets, pg) end
+    return targets
 end
 
--- =========================================================
--- 1. CHECK CDK / SGT / GODHUMAN (CHẠY TRỰC TIẾP, KHÔNG QUA GITHUB)
--- =========================================================
+local function mountGui(sg, name)
+    for _, parentGui in ipairs(getGuiTargets()) do
+        local old = parentGui:FindFirstChild(name)
+        if old then pcall(function() old:Destroy() end) end
+        local ok = pcall(function()
+            sg.Name = name
+            sg.ResetOnSpawn = false
+            sg.IgnoreGuiInset = true
+            sg.Parent = parentGui
+        end)
+        if ok and sg.Parent == parentGui then
+            return true
+        end
+    end
+    return false
+end
+
+local uiRefs = {
+    visible = true,
+    hasCDK = false,
+    hasSGT = false,
+    hasGod = false,
+    checked = false,
+}
+
+local function syncFpsButtonState()
+    local btn = uiRefs.fpsBtn
+    local stroke = uiRefs.fpsStroke
+    if not btn then return end
+    if uiRefs.visible then
+        if stroke then stroke.Color = Color3.fromRGB(0, 255, 0) end
+        btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    else
+        if stroke then stroke.Color = Color3.fromRGB(255, 190, 40) end
+        btn.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
+    end
+end
+
+local function setCheckVisible(state)
+    uiRefs.visible = state and true or false
+    if uiRefs.sg and uiRefs.sg.Parent then
+        uiRefs.sg.Enabled = uiRefs.visible
+    end
+    syncFpsButtonState()
+end
+
+local function renderCheckUI(hasCDK, hasSGT, hasGod, isLoading)
+    uiRefs.hasCDK = hasCDK
+    uiRefs.hasSGT = hasSGT
+    uiRefs.hasGod = hasGod
+    uiRefs.checked = not isLoading
+
+    local isFull = hasCDK and hasSGT and hasGod
+
+    if not uiRefs.sg or not uiRefs.sg.Parent then
+        local sg = Instance.new("ScreenGui")
+        sg.DisplayOrder = 1000000
+        sg.Enabled = uiRefs.visible
+
+        local frame = Instance.new("Frame")
+        frame.Name = "Main"
+        frame.Size = UDim2.new(0, 290, 0, 128)
+        frame.Position = UDim2.new(1, -304, 0, 18)
+        frame.BorderSizePixel = 0
+        frame.Active = true
+        frame.Draggable = true
+        frame.Parent = sg
+
+        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Name = "Stroke"
+        stroke.Thickness = 3
+        stroke.Parent = frame
+
+        local title = Instance.new("TextLabel")
+        title.Size = UDim2.new(1, -44, 0, 26)
+        title.Position = UDim2.new(0, 10, 0, 6)
+        title.BackgroundTransparency = 1
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.Font = Enum.Font.GothamBlack
+        title.TextSize = 15
+        title.TextColor3 = Color3.new(1, 1, 1)
+        title.Text = "ACC: " .. lp.Name
+        title.Parent = frame
+
+        local closeBtn = Instance.new("TextButton")
+        closeBtn.Size = UDim2.new(0, 26, 0, 26)
+        closeBtn.Position = UDim2.new(1, -34, 0, 6)
+        closeBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+        closeBtn.Text = "X"
+        closeBtn.Font = Enum.Font.GothamBlack
+        closeBtn.TextSize = 14
+        closeBtn.TextColor3 = Color3.new(1, 1, 1)
+        closeBtn.Parent = frame
+        Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+        closeBtn.MouseButton1Click:Connect(function()
+            setCheckVisible(false)
+        end)
+
+        local function makeBadge(key, idx)
+            local b = Instance.new("TextLabel")
+            b.Size = UDim2.new(0, 84, 0, 44)
+            b.Position = UDim2.new(0, 10 + (idx - 1) * 92, 0, 38)
+            b.Font = Enum.Font.GothamBlack
+            b.TextSize = 14
+            b.TextColor3 = Color3.new(1, 1, 1)
+            b.Text = key .. "\n..."
+            b.Parent = frame
+            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+            uiRefs[key] = b
+        end
+
+        makeBadge("CDK", 1)
+        makeBadge("SGT", 2)
+        makeBadge("GOD", 3)
+
+        local footer = Instance.new("TextLabel")
+        footer.Size = UDim2.new(1, -20, 0, 28)
+        footer.Position = UDim2.new(0, 10, 0, 90)
+        footer.Font = Enum.Font.GothamBlack
+        footer.TextSize = 14
+        footer.TextColor3 = Color3.new(1, 1, 1)
+        footer.Text = "DANG CHECK..."
+        footer.Parent = frame
+        Instance.new("UICorner", footer).CornerRadius = UDim.new(0, 7)
+
+        uiRefs.sg = sg
+        uiRefs.frame = frame
+        uiRefs.stroke = stroke
+        uiRefs.footer = footer
+        mountGui(sg, "CheckAccUI")
+    end
+
+    pcall(function()
+        uiRefs.frame.BackgroundColor3 = isFull and Color3.fromRGB(16, 48, 28) or Color3.fromRGB(28, 24, 30)
+        uiRefs.stroke.Color = isFull and Color3.fromRGB(46, 224, 110) or Color3.fromRGB(255, 78, 78)
+
+        local map = { CDK = hasCDK, SGT = hasSGT, GOD = hasGod }
+        for k, ok in pairs(map) do
+            local b = uiRefs[k]
+            if b then
+                b.BackgroundColor3 = ok and Color3.fromRGB(34, 175, 85) or Color3.fromRGB(205, 52, 52)
+                b.Text = k .. "\n" .. (isLoading and "..." or (ok and "CO" or "CHUA"))
+            end
+        end
+
+        if isLoading then
+            uiRefs.footer.BackgroundColor3 = Color3.fromRGB(70, 70, 80)
+            uiRefs.footer.Text = "DANG CHECK..."
+        else
+            uiRefs.footer.BackgroundColor3 = isFull and Color3.fromRGB(30, 195, 92) or Color3.fromRGB(220, 65, 65)
+            uiRefs.footer.Text = isFull and "DU FULL 3 MON" or "CHUA DU - CON THIEU"
+        end
+    end)
+end
+
+renderCheckUI(false, false, false, true)
+
+-- Quét đồ và cập nhật lại bảng + ghi log
 task.spawn(function()
     task.wait(2)
 
-    local function CheckItems()
-        local hasCDK, hasSGT, hasGod = false, false, false
+    local hasCDK, hasSGT, hasGod = false, false, false
 
-        local ok, inv = pcall(function()
+    local okInv, inv = pcall(function()
+        local remotes = RS:FindFirstChild("Remotes")
+        local commF = remotes and remotes:FindFirstChild("CommF_")
+        return commF and commF:InvokeServer("getInventory")
+    end)
+
+    if okInv and type(inv) == "table" then
+        for _, item in ipairs(inv) do
+            local name = tostring(item.Name or "")
+            if name == "Cursed Dual Katana" then hasCDK = true
+            elseif name == "Skull Guitar" then hasSGT = true
+            elseif name == "Godhuman" then hasGod = true end
+        end
+    end
+
+    local function scanContainer(c)
+        if not c then return end
+        for _, obj in ipairs(c:GetChildren()) do
+            if obj:IsA("Tool") then
+                if obj.Name == "Cursed Dual Katana" then hasCDK = true end
+                if obj.Name == "Skull Guitar" then hasSGT = true end
+                if obj.Name == "Godhuman" then hasGod = true end
+            end
+        end
+    end
+
+    scanContainer(lp:FindFirstChild("Backpack"))
+    scanContainer(lp.Character)
+
+    if not hasGod then
+        pcall(function()
             local remotes = RS:FindFirstChild("Remotes")
             local commF = remotes and remotes:FindFirstChild("CommF_")
             if commF then
-                return commF:InvokeServer("getInventory")
+                local res = commF:InvokeServer("BuyGodhuman", true)
+                if res == 1 or tostring(res) == "1" then hasGod = true end
             end
         end)
-
-        if ok and type(inv) == "table" then
-            for _, item in ipairs(inv) do
-                local name = tostring(item.Name or "")
-                if name == "Cursed Dual Katana" then
-                    hasCDK = true
-                elseif name == "Skull Guitar" then
-                    hasSGT = true
-                elseif name == "Godhuman" then
-                    hasGod = true
-                end
-            end
-        end
-
-        local function Scan(container)
-            if not container then return end
-            for _, obj in ipairs(container:GetChildren()) do
-                if obj:IsA("Tool") then
-                    if obj.Name == "Cursed Dual Katana" then hasCDK = true end
-                    if obj.Name == "Skull Guitar" then hasSGT = true end
-                    if obj.Name == "Godhuman" then hasGod = true end
-                end
-            end
-        end
-
-        Scan(lp:FindFirstChild("Backpack"))
-        Scan(lp.Character)
-
-        if not hasGod then
-            pcall(function()
-                local remotes = RS:FindFirstChild("Remotes")
-                local commF = remotes and remotes:FindFirstChild("CommF_")
-                if commF then
-                    local res = commF:InvokeServer("BuyGodhuman", true)
-                    if res == 1 or tostring(res) == "1" then
-                        hasGod = true
-                    end
-                end
-            end)
-        end
-
-        return hasCDK, hasSGT, hasGod
     end
 
-    local hasCDK, hasSGT, hasGod = CheckItems()
-    local isFull = hasCDK and hasSGT and hasGod
+    renderCheckUI(hasCDK, hasSGT, hasGod, false)
 
     if type(writefile) == "function" then
+        local isFull = hasCDK and hasSGT and hasGod
         local line = string.format(
             "[%s] CDK:%s | SGT:%s | GOD:%s | %s\n",
             lp.Name,
@@ -98,104 +246,9 @@ task.spawn(function()
             pcall(writefile, SAVE_FILE, line)
         end
     end
-
-    pcall(function()
-        local parentGui = getGuiParent()
-        if not parentGui then return end
-
-        local old = parentGui:FindFirstChild("CheckAccUI")
-        if old then old:Destroy() end
-
-        local sg = Instance.new("ScreenGui")
-        sg.Name = "CheckAccUI"
-        sg.ResetOnSpawn = false
-        sg.IgnoreGuiInset = true
-        sg.DisplayOrder = 1000
-        sg.Parent = parentGui
-
-        local frame = Instance.new("Frame")
-        frame.Size = UDim2.new(0, 380, 0, 155)
-        frame.Position = UDim2.new(0.5, -190, 0, 86) -- Đặt ngay dưới cụm FPS ở giữa
-        frame.BackgroundColor3 = isFull and Color3.fromRGB(16, 48, 28) or Color3.fromRGB(28, 24, 30)
-        frame.BorderSizePixel = 0
-        frame.Active = true
-        frame.Draggable = true
-        frame.Parent = sg
-
-        local corner = Instance.new("UICorner")
-        corner.CornerRadius = UDim.new(0, 12)
-        corner.Parent = frame
-
-        local stroke = Instance.new("UIStroke")
-        stroke.Thickness = 3
-        stroke.Color = isFull and Color3.fromRGB(46, 224, 110) or Color3.fromRGB(255, 78, 78)
-        stroke.Parent = frame
-
-        local title = Instance.new("TextLabel")
-        title.Size = UDim2.new(1, -50, 0, 34)
-        title.Position = UDim2.new(0, 14, 0, 8)
-        title.BackgroundTransparency = 1
-        title.TextXAlignment = Enum.TextXAlignment.Left
-        title.Font = Enum.Font.GothamBlack
-        title.TextSize = 20
-        title.TextColor3 = Color3.new(1, 1, 1)
-        title.Text = "ACC: " .. lp.Name
-        title.Parent = frame
-
-        local closeBtn = Instance.new("TextButton")
-        closeBtn.Size = UDim2.new(0, 30, 0, 30)
-        closeBtn.Position = UDim2.new(1, -38, 0, 8)
-        closeBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-        closeBtn.Text = "X"
-        closeBtn.Font = Enum.Font.GothamBlack
-        closeBtn.TextSize = 16
-        closeBtn.TextColor3 = Color3.new(1, 1, 1)
-        closeBtn.Parent = frame
-
-        local btnCorner = Instance.new("UICorner")
-        btnCorner.CornerRadius = UDim.new(0, 6)
-        btnCorner.Parent = closeBtn
-        closeBtn.MouseButton1Click:Connect(function() sg:Destroy() end)
-
-        local function CreateBadge(text, ok, index)
-            local badge = Instance.new("TextLabel")
-            badge.Size = UDim2.new(0, 112, 0, 52)
-            badge.Position = UDim2.new(0, 14 + (index - 1) * 120, 0, 48)
-            badge.BackgroundColor3 = ok and Color3.fromRGB(34, 175, 85) or Color3.fromRGB(205, 52, 52)
-            badge.Font = Enum.Font.GothamBlack
-            badge.TextSize = 18
-            badge.TextColor3 = Color3.new(1, 1, 1)
-            badge.Text = text .. "\n" .. (ok and "CO" or "CHUA")
-            badge.Parent = frame
-
-            local bCorner = Instance.new("UICorner")
-            bCorner.CornerRadius = UDim.new(0, 8)
-            bCorner.Parent = badge
-        end
-
-        CreateBadge("CDK", hasCDK, 1)
-        CreateBadge("SGT", hasSGT, 2)
-        CreateBadge("GOD", hasGod, 3)
-
-        local footer = Instance.new("TextLabel")
-        footer.Size = UDim2.new(1, -28, 0, 36)
-        footer.Position = UDim2.new(0, 14, 0, 108)
-        footer.BackgroundColor3 = isFull and Color3.fromRGB(30, 195, 92) or Color3.fromRGB(220, 65, 65)
-        footer.Font = Enum.Font.GothamBlack
-        footer.TextSize = 19
-        footer.TextColor3 = Color3.new(1, 1, 1)
-        footer.Text = isFull and "DU FULL 3 MON" or "CHUA DU - CON THIEU"
-        footer.Parent = frame
-
-        local fCorner = Instance.new("UICorner")
-        fCorner.CornerRadius = UDim.new(0, 8)
-        fCorner.Parent = footer
-    end)
 end)
 
--- =========================================================
--- 2. FIX LAG + MUTE + CAP 15 FPS + ANTI-AFK + FPS COUNTER TO Ở GIỮA
--- =========================================================
+-- Fix lag + mute + cap 15 FPS + anti-AFK
 local function applyMute()
     pcall(function() UserSettings():GetService("UserGameSettings").MasterVolume = 0 end)
     pcall(function() SS.RespectFilteringEnabled = true; SS.AmbientReverb = Enum.ReverbType.NoReverb end)
@@ -236,11 +289,9 @@ applyFpsCap(FPS_CAP)
 applyLowGfx()
 
 pcall(function()
-    if lp then
-        lp.Idled:Connect(function()
-            pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
-        end)
-    end
+    lp.Idled:Connect(function()
+        pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
+    end)
 end)
 
 pcall(function()
@@ -410,49 +461,54 @@ task.spawn(function()
     end)
 end)
 
--- Bộ đếm FPS to, cố định ở chính giữa phía trên
+-- Nút FPS to cố định ở giữa trên: bấm để bật/tắt bảng GOD / CDK / SGT
 task.spawn(function()
-    local parentGui = getGuiParent()
-    if not parentGui then return end
-    local old = parentGui:FindFirstChild("UltraFpsGui")
-    if old then pcall(function() old:Destroy() end) end
-
     local sg = Instance.new("ScreenGui")
-    sg.Name = "UltraFpsGui"
-    sg.ResetOnSpawn = false
-    sg.IgnoreGuiInset = true
     sg.DisplayOrder = 999999
-    sg.Parent = parentGui
 
-    local box = Instance.new("Frame")
-    box.Name = "FpsBox"
-    box.Size = UDim2.new(0, 220, 0, 56)
-    box.Position = UDim2.new(0.5, -110, 0, 18)
-    box.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    box.BackgroundTransparency = 0.15
-    box.BorderSizePixel = 0
-    box.Active = false
-    box.Draggable = false
-    box.Parent = sg
+    local btn = Instance.new("TextButton")
+    btn.Name = "FpsToggleBtn"
+    btn.Size = UDim2.new(0, 220, 0, 56)
+    btn.Position = UDim2.new(0.5, -110, 0, 18)
+    btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    btn.BackgroundTransparency = 0.15
+    btn.BorderSizePixel = 0
+    btn.AutoButtonColor = false
+    btn.Active = true
+    btn.Draggable = false
+    btn.Font = Enum.Font.GothamBlack
+    btn.TextSize = 28
+    btn.TextColor3 = Color3.fromRGB(0, 255, 0)
+    btn.Text = "FPS: 0/" .. tostring(FPS_CAP)
+    btn.Parent = sg
 
-    local corner = Instance.new("UICorner")
-    corner.CornerRadius = UDim.new(0, 10)
-    corner.Parent = box
-
+    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
     local stroke = Instance.new("UIStroke")
     stroke.Thickness = 2
     stroke.Color = Color3.fromRGB(0, 255, 0)
-    stroke.Parent = box
+    stroke.Parent = btn
 
-    local lbl = Instance.new("TextLabel")
-    lbl.Name = "FpsLabel"
-    lbl.Size = UDim2.new(1, 0, 1, 0)
-    lbl.BackgroundTransparency = 1
-    lbl.Font = Enum.Font.GothamBlack
-    lbl.TextSize = 28
-    lbl.TextColor3 = Color3.fromRGB(0, 255, 0)
-    lbl.Text = "FPS: 0/" .. tostring(FPS_CAP)
-    lbl.Parent = box
+    uiRefs.fpsBtn = btn
+    uiRefs.fpsStroke = stroke
+    syncFpsButtonState()
+
+    local lastClick = 0
+    local function togglePanel()
+        local now = os.clock()
+        if (now - lastClick) < 0.2 then return end
+        lastClick = now
+        if not uiRefs.sg or not uiRefs.sg.Parent then
+            renderCheckUI(uiRefs.hasCDK, uiRefs.hasSGT, uiRefs.hasGod, not uiRefs.checked)
+            setCheckVisible(true)
+        else
+            setCheckVisible(not uiRefs.visible)
+        end
+    end
+
+    btn.Activated:Connect(togglePanel)
+    btn.MouseButton1Click:Connect(togglePanel)
+
+    mountGui(sg, "UltraFpsGui")
 
     local frames, last = 0, os.clock()
     RNS.RenderStepped:Connect(function()
@@ -460,7 +516,7 @@ task.spawn(function()
         local now = os.clock()
         local dt = now - last
         if dt >= 0.5 then
-            lbl.Text = "FPS: " .. tostring(math.floor((frames / dt) + 0.5)) .. "/" .. tostring(FPS_CAP)
+            btn.Text = "FPS: " .. tostring(math.floor((frames / dt) + 0.5)) .. "/" .. tostring(FPS_CAP)
             frames = 0; last = now
         end
     end)
