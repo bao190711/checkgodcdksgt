@@ -170,7 +170,7 @@ end
 renderCheckUI(false, false, false, true)
 
 -- =========================================================
--- 1. CHECK CDK / SGT / GODHUMAN (QUÉT NHANH 3 LẦN + LẶP 180S)
+-- 1. CHECK CDK / SGT / GODHUMAN (QUÉT SÂU + LẶP 180S)
 -- =========================================================
 task.spawn(function()
 	local everCDK, everSGT, everGod = false, false, false
@@ -179,12 +179,27 @@ task.spawn(function()
 
 	local function matchName(raw)
 		local n = string.lower(tostring(raw or ""))
+		if n == "" then return end
 		if n == "cursed dual katana" or n:find("cursed dual", 1, true) or n:find("cdk", 1, true) then
 			everCDK = true
-		elseif n == "skull guitar" or n == "soul guitar" or n:find("skull guitar", 1, true) or n:find("soul guitar", 1, true) or n:find("sgt", 1, true) then
+		end
+		if n == "skull guitar" or n == "soul guitar" or n:find("skull guitar", 1, true) or n:find("soul guitar", 1, true) or n:find("sgt", 1, true) then
 			everSGT = true
-		elseif n == "godhuman" or n:find("god human", 1, true) or n:find("godhuman", 1, true) then
+		end
+		if n == "godhuman" or n:find("god human", 1, true) or n:find("godhuman", 1, true) then
 			everGod = true
+		end
+	end
+
+	local function scanTableDeep(tbl, depth)
+		if type(tbl) ~= "table" or depth > 3 then return end
+		for k, v in pairs(tbl) do
+			if type(k) == "string" then matchName(k) end
+			if type(v) == "string" then
+				matchName(v)
+			elseif type(v) == "table" then
+				scanTableDeep(v, depth + 1)
+			end
 		end
 	end
 
@@ -197,13 +212,7 @@ task.spawn(function()
 				return commF:InvokeServer("getInventory")
 			end)
 			if okInv and type(inv) == "table" then
-				for _, item in ipairs(inv) do
-					if type(item) == "table" then
-						matchName(item.Name or item.name or item.Type)
-					elseif type(item) == "string" then
-						matchName(item)
-					end
-				end
+				scanTableDeep(inv, 1)
 			end
 		end
 
@@ -222,13 +231,23 @@ task.spawn(function()
 		end
 
 		if not everGod and commF then
-			local okG, res = pcall(function()
-				return commF:InvokeServer("BuyGodhuman", true)
-			end)
-			if okG then
-				local s = string.lower(tostring(res or ""))
-				if res == 1 or res == true or s == "1" or s:find("already", 1, true) or s:find("owned", 1, true) then
-					everGod = true
+			for _, args in ipairs({
+				{ "BuyGodhuman", true },
+				{ "BuyGodhuman" },
+			}) do
+				local okG, res = pcall(function()
+					return commF:InvokeServer(unpack(args))
+				end)
+				if okG and res ~= nil then
+					if type(res) == "table" then
+						scanTableDeep(res, 1)
+					else
+						local s = string.lower(tostring(res))
+						if res == 1 or res == true or s == "1" or s:find("already", 1, true) or s:find("owned", 1, true) or s:find("have", 1, true) then
+							everGod = true
+							break
+						end
+					end
 				end
 			end
 		end
