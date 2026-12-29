@@ -1,18 +1,20 @@
--- 1. Chạy script check CDK / SGT / Godhuman trước
-repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
-pcall(function()
-    loadstring(game:HttpGet("https://raw.githubusercontent.com/bao190711/checkgodcdksgt/refs/heads/main/checkgodcdksgt"))()
+repeat task.wait(0.25) until game:IsLoaded() and game:GetService("Players").LocalPlayer
+
+-- 1. Chạy check CDK / SGT / Godhuman ở luồng riêng để không chặn fix lag
+task.spawn(function()
+    local ok, err = pcall(function()
+        local src = game:HttpGet("https://raw.githubusercontent.com/bao190711/checkgodcdksgt/refs/heads/main/checkgodcdksgt")
+        assert(type(src) == "string" and #src > 0, "HttpGet trả về rỗng")
+        local fn, loadErr = loadstring(src)
+        assert(type(fn) == "function", "loadstring lỗi: " .. tostring(loadErr))
+        fn()
+    end)
+    if not ok then
+        warn("[CHECK] Lỗi load checkgodcdksgt: " .. tostring(err))
+    end
 end)
 
--- 2. Fix lag + cap 15 FPS + mute + anti-AFK + FPS counter
-if _G._0xac7f_sgt_mute then return end
-_G._0xac7f_sgt_mute = 1
-
-local t0 = os.clock()
-while not game:IsLoaded() and (os.clock() - t0) < 25 do
-    task.wait(0.25)
-end
-
+-- 2. Fix lag + cap 15 FPS + mute + anti-AFK + FPS counter (bản sạch, bỏ cờ chặn chạy lại)
 local WS = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 local PL = game:GetService("Players")
@@ -25,8 +27,7 @@ local FPS_CAP = 15
 
 local function applyMute()
     pcall(function()
-        local ugs = UserSettings():GetService("UserGameSettings")
-        ugs.MasterVolume = 0
+        UserSettings():GetService("UserGameSettings").MasterVolume = 0
     end)
     pcall(function()
         SS.RespectFilteringEnabled = true
@@ -43,7 +44,6 @@ local function applyMute()
         end
     end)
 end
-applyMute()
 
 local function applyFpsCap(cap)
     pcall(function()
@@ -54,7 +54,6 @@ local function applyFpsCap(cap)
         end
     end)
 end
-applyFpsCap(FPS_CAP)
 
 local function applyLowGfx()
     pcall(function()
@@ -66,13 +65,8 @@ local function applyLowGfx()
         LT.GlobalShadows = false
         LT.FogEnd = 9e9
         LT.Brightness = 2
-        if type(sethiddenproperty) == "function" then
-            pcall(sethiddenproperty, LT, "Technology", Enum.Technology.Compatibility)
-        end
         for _, v in ipairs(LT:GetChildren()) do
-            if v:IsA("PostEffect") then
-                pcall(function() v.Enabled = false end)
-            elseif v:IsA("Clouds") then
+            if v:IsA("PostEffect") or v:IsA("Clouds") then
                 pcall(function() v.Enabled = false end)
             elseif v:IsA("Atmosphere") then
                 pcall(function() v.Density = 0; v.Haze = 0 end)
@@ -80,8 +74,12 @@ local function applyLowGfx()
         end
     end)
 end
+
+applyMute()
+applyFpsCap(FPS_CAP)
 applyLowGfx()
 
+-- Anti-AFK
 pcall(function()
     local lp = PL.LocalPlayer
     if lp then
@@ -94,6 +92,7 @@ pcall(function()
     end
 end)
 
+-- Giảm nước & bỏ hiệu ứng Death/Respawn
 pcall(function()
     local T = WS:FindFirstChildOfClass("Terrain")
     if T then
@@ -102,15 +101,6 @@ pcall(function()
         T.WaterReflectance = 0
         T.WaterTransparency = 0
         pcall(function() T.Decoration = false end)
-    end
-end)
-
-pcall(function()
-    local u = RS:FindFirstChild("Util")
-    local cm = u and u:FindFirstChild("CameraShaker")
-    if cm then
-        local cs = require(cm)
-        if cs and type(cs.Stop) == "function" then cs:Stop() end
     end
 end)
 
@@ -191,7 +181,7 @@ local function stripOtherChar(ch)
     end
 end
 
-local function hookPlayers()
+pcall(function()
     for _, p in ipairs(PL:GetPlayers()) do
         if p ~= PL.LocalPlayer then
             if p.Character then task.spawn(stripOtherChar, p.Character) end
@@ -203,8 +193,7 @@ local function hookPlayers()
             p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
         end
     end)
-end
-pcall(hookPlayers)
+end)
 
 local q, qh, qt, dr = {}, 1, 0, false
 local function drain()
@@ -314,6 +303,7 @@ task.spawn(function()
     end)
 end)
 
+-- Bộ đếm FPS đặt ở góc trên bên trái để không che bảng check đồ ở giữa
 task.spawn(function()
     local lp = PL.LocalPlayer
     local function getGuiParent()
@@ -332,13 +322,13 @@ task.spawn(function()
     sg.Name = "UltraFpsGui"
     sg.ResetOnSpawn = false
     sg.IgnoreGuiInset = true
-    sg.DisplayOrder = 999999
+    sg.DisplayOrder = 100
     sg.Parent = parentGui
 
     local box = Instance.new("Frame")
     box.Name = "FpsBox"
     box.Size = UDim2.new(0, 120, 0, 30)
-    box.Position = UDim2.new(0.5, -60, 0, 60)
+    box.Position = UDim2.new(0, 14, 0, 18)
     box.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
     box.BackgroundTransparency = 0.2
     box.BorderSizePixel = 0
