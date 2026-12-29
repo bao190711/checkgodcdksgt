@@ -1,20 +1,5 @@
 repeat task.wait(0.25) until game:IsLoaded() and game:GetService("Players").LocalPlayer
 
--- 1. Chạy check CDK / SGT / Godhuman ở luồng riêng để không chặn fix lag
-task.spawn(function()
-    local ok, err = pcall(function()
-        local src = game:HttpGet("https://raw.githubusercontent.com/bao190711/checkgodcdksgt/refs/heads/main/checkgodcdksgt")
-        assert(type(src) == "string" and #src > 0, "HttpGet trả về rỗng")
-        local fn, loadErr = loadstring(src)
-        assert(type(fn) == "function", "loadstring lỗi: " .. tostring(loadErr))
-        fn()
-    end)
-    if not ok then
-        warn("[CHECK] Lỗi load checkgodcdksgt: " .. tostring(err))
-    end
-end)
-
--- 2. Fix lag + cap 15 FPS + mute + anti-AFK + FPS counter (bản sạch, bỏ cờ chặn chạy lại)
 local WS = game:GetService("Workspace")
 local RS = game:GetService("ReplicatedStorage")
 local PL = game:GetService("Players")
@@ -23,35 +8,209 @@ local VU = game:GetService("VirtualUser")
 local RNS = game:GetService("RunService")
 local CG = game:GetService("CoreGui")
 local SS = game:GetService("SoundService")
-local FPS_CAP = 15
+local lp = PL.LocalPlayer
 
+local FPS_CAP = 15
+local SAVE_FILE = "check_acc_result.txt"
+
+local function getGuiParent()
+    local ok, g = pcall(function() return gethui and gethui() end)
+    if ok and g then return g end
+    if pcall(function() return CG.Name end) then return CG end
+    return lp and lp:WaitForChild("PlayerGui", 10)
+end
+
+-- =========================================================
+-- 1. CHECK CDK / SGT / GODHUMAN (CHẠY TRỰC TIẾP, KHÔNG QUA GITHUB)
+-- =========================================================
+task.spawn(function()
+    task.wait(2)
+
+    local function CheckItems()
+        local hasCDK, hasSGT, hasGod = false, false, false
+
+        local ok, inv = pcall(function()
+            local remotes = RS:FindFirstChild("Remotes")
+            local commF = remotes and remotes:FindFirstChild("CommF_")
+            if commF then
+                return commF:InvokeServer("getInventory")
+            end
+        end)
+
+        if ok and type(inv) == "table" then
+            for _, item in ipairs(inv) do
+                local name = tostring(item.Name or "")
+                if name == "Cursed Dual Katana" then
+                    hasCDK = true
+                elseif name == "Skull Guitar" then
+                    hasSGT = true
+                elseif name == "Godhuman" then
+                    hasGod = true
+                end
+            end
+        end
+
+        local function Scan(container)
+            if not container then return end
+            for _, obj in ipairs(container:GetChildren()) do
+                if obj:IsA("Tool") then
+                    if obj.Name == "Cursed Dual Katana" then hasCDK = true end
+                    if obj.Name == "Skull Guitar" then hasSGT = true end
+                    if obj.Name == "Godhuman" then hasGod = true end
+                end
+            end
+        end
+
+        Scan(lp:FindFirstChild("Backpack"))
+        Scan(lp.Character)
+
+        if not hasGod then
+            pcall(function()
+                local remotes = RS:FindFirstChild("Remotes")
+                local commF = remotes and remotes:FindFirstChild("CommF_")
+                if commF then
+                    local res = commF:InvokeServer("BuyGodhuman", true)
+                    if res == 1 or tostring(res) == "1" then
+                        hasGod = true
+                    end
+                end
+            end)
+        end
+
+        return hasCDK, hasSGT, hasGod
+    end
+
+    local hasCDK, hasSGT, hasGod = CheckItems()
+    local isFull = hasCDK and hasSGT and hasGod
+
+    if type(writefile) == "function" then
+        local line = string.format(
+            "[%s] CDK:%s | SGT:%s | GOD:%s | %s\n",
+            lp.Name,
+            hasCDK and "YES" or "NO",
+            hasSGT and "YES" or "NO",
+            hasGod and "YES" or "NO",
+            isFull and "FULL" or "NOT_FULL"
+        )
+        if type(appendfile) == "function" and type(isfile) == "function" and isfile(SAVE_FILE) then
+            pcall(appendfile, SAVE_FILE, line)
+        else
+            pcall(writefile, SAVE_FILE, line)
+        end
+    end
+
+    pcall(function()
+        local parentGui = getGuiParent()
+        if not parentGui then return end
+
+        local old = parentGui:FindFirstChild("CheckAccUI")
+        if old then old:Destroy() end
+
+        local sg = Instance.new("ScreenGui")
+        sg.Name = "CheckAccUI"
+        sg.ResetOnSpawn = false
+        sg.IgnoreGuiInset = true
+        sg.DisplayOrder = 1000
+        sg.Parent = parentGui
+
+        local frame = Instance.new("Frame")
+        frame.Size = UDim2.new(0, 380, 0, 155)
+        frame.Position = UDim2.new(0.5, -190, 0, 86) -- Đặt ngay dưới cụm FPS ở giữa
+        frame.BackgroundColor3 = isFull and Color3.fromRGB(16, 48, 28) or Color3.fromRGB(28, 24, 30)
+        frame.BorderSizePixel = 0
+        frame.Active = true
+        frame.Draggable = true
+        frame.Parent = sg
+
+        local corner = Instance.new("UICorner")
+        corner.CornerRadius = UDim.new(0, 12)
+        corner.Parent = frame
+
+        local stroke = Instance.new("UIStroke")
+        stroke.Thickness = 3
+        stroke.Color = isFull and Color3.fromRGB(46, 224, 110) or Color3.fromRGB(255, 78, 78)
+        stroke.Parent = frame
+
+        local title = Instance.new("TextLabel")
+        title.Size = UDim2.new(1, -50, 0, 34)
+        title.Position = UDim2.new(0, 14, 0, 8)
+        title.BackgroundTransparency = 1
+        title.TextXAlignment = Enum.TextXAlignment.Left
+        title.Font = Enum.Font.GothamBlack
+        title.TextSize = 20
+        title.TextColor3 = Color3.new(1, 1, 1)
+        title.Text = "ACC: " .. lp.Name
+        title.Parent = frame
+
+        local closeBtn = Instance.new("TextButton")
+        closeBtn.Size = UDim2.new(0, 30, 0, 30)
+        closeBtn.Position = UDim2.new(1, -38, 0, 8)
+        closeBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+        closeBtn.Text = "X"
+        closeBtn.Font = Enum.Font.GothamBlack
+        closeBtn.TextSize = 16
+        closeBtn.TextColor3 = Color3.new(1, 1, 1)
+        closeBtn.Parent = frame
+
+        local btnCorner = Instance.new("UICorner")
+        btnCorner.CornerRadius = UDim.new(0, 6)
+        btnCorner.Parent = closeBtn
+        closeBtn.MouseButton1Click:Connect(function() sg:Destroy() end)
+
+        local function CreateBadge(text, ok, index)
+            local badge = Instance.new("TextLabel")
+            badge.Size = UDim2.new(0, 112, 0, 52)
+            badge.Position = UDim2.new(0, 14 + (index - 1) * 120, 0, 48)
+            badge.BackgroundColor3 = ok and Color3.fromRGB(34, 175, 85) or Color3.fromRGB(205, 52, 52)
+            badge.Font = Enum.Font.GothamBlack
+            badge.TextSize = 18
+            badge.TextColor3 = Color3.new(1, 1, 1)
+            badge.Text = text .. "\n" .. (ok and "CO" or "CHUA")
+            badge.Parent = frame
+
+            local bCorner = Instance.new("UICorner")
+            bCorner.CornerRadius = UDim.new(0, 8)
+            bCorner.Parent = badge
+        end
+
+        CreateBadge("CDK", hasCDK, 1)
+        CreateBadge("SGT", hasSGT, 2)
+        CreateBadge("GOD", hasGod, 3)
+
+        local footer = Instance.new("TextLabel")
+        footer.Size = UDim2.new(1, -28, 0, 36)
+        footer.Position = UDim2.new(0, 14, 0, 108)
+        footer.BackgroundColor3 = isFull and Color3.fromRGB(30, 195, 92) or Color3.fromRGB(220, 65, 65)
+        footer.Font = Enum.Font.GothamBlack
+        footer.TextSize = 19
+        footer.TextColor3 = Color3.new(1, 1, 1)
+        footer.Text = isFull and "DU FULL 3 MON" or "CHUA DU - CON THIEU"
+        footer.Parent = frame
+
+        local fCorner = Instance.new("UICorner")
+        fCorner.CornerRadius = UDim.new(0, 8)
+        fCorner.Parent = footer
+    end)
+end)
+
+-- =========================================================
+-- 2. FIX LAG + MUTE + CAP 15 FPS + ANTI-AFK + FPS COUNTER TO Ở GIỮA
+-- =========================================================
 local function applyMute()
-    pcall(function()
-        UserSettings():GetService("UserGameSettings").MasterVolume = 0
-    end)
-    pcall(function()
-        SS.RespectFilteringEnabled = true
-        SS.AmbientReverb = Enum.ReverbType.NoReverb
-    end)
+    pcall(function() UserSettings():GetService("UserGameSettings").MasterVolume = 0 end)
+    pcall(function() SS.RespectFilteringEnabled = true; SS.AmbientReverb = Enum.ReverbType.NoReverb end)
     pcall(function()
         for _, s in ipairs(SS:GetDescendants()) do
-            if s:IsA("Sound") then
-                s.Volume = 0
-                s.Playing = false
-            elseif s:IsA("SoundGroup") then
-                s.Volume = 0
-            end
+            if s:IsA("Sound") then s.Volume = 0; s.Playing = false
+            elseif s:IsA("SoundGroup") then s.Volume = 0 end
         end
     end)
 end
 
 local function applyFpsCap(cap)
     pcall(function()
-        if type(setfpscap) == "function" then
-            setfpscap(cap)
-        elseif type(set_fps_cap) == "function" then
-            set_fps_cap(cap)
-        end
+        if type(setfpscap) == "function" then setfpscap(cap)
+        elseif type(set_fps_cap) == "function" then set_fps_cap(cap) end
     end)
 end
 
@@ -66,11 +225,8 @@ local function applyLowGfx()
         LT.FogEnd = 9e9
         LT.Brightness = 2
         for _, v in ipairs(LT:GetChildren()) do
-            if v:IsA("PostEffect") or v:IsA("Clouds") then
-                pcall(function() v.Enabled = false end)
-            elseif v:IsA("Atmosphere") then
-                pcall(function() v.Density = 0; v.Haze = 0 end)
-            end
+            if v:IsA("PostEffect") or v:IsA("Clouds") then pcall(function() v.Enabled = false end)
+            elseif v:IsA("Atmosphere") then pcall(function() v.Density = 0; v.Haze = 0 end) end
         end
     end)
 end
@@ -79,27 +235,19 @@ applyMute()
 applyFpsCap(FPS_CAP)
 applyLowGfx()
 
--- Anti-AFK
 pcall(function()
-    local lp = PL.LocalPlayer
     if lp then
         lp.Idled:Connect(function()
-            pcall(function()
-                VU:CaptureController()
-                VU:ClickButton2(Vector2.new())
-            end)
+            pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
         end)
     end
 end)
 
--- Giảm nước & bỏ hiệu ứng Death/Respawn
 pcall(function()
     local T = WS:FindFirstChildOfClass("Terrain")
     if T then
-        T.WaterWaveSize = 0
-        T.WaterWaveSpeed = 0
-        T.WaterReflectance = 0
-        T.WaterTransparency = 0
+        T.WaterWaveSize = 0; T.WaterWaveSpeed = 0
+        T.WaterReflectance = 0; T.WaterTransparency = 0
         pcall(function() T.Decoration = false end)
     end
 end)
@@ -123,22 +271,13 @@ end
 
 local function killFx(o)
     if o:IsA("Explosion") then
-        pcall(function()
-            o.BlastPressure = 0
-            o.BlastRadius = 0
-            o.Visible = false
-            o:Destroy()
-        end)
+        pcall(function() o.BlastPressure = 0; o.BlastRadius = 0; o.Visible = false; o:Destroy() end)
     else
-        pcall(function()
-            o.Enabled = false
-            o:Destroy()
-        end)
+        pcall(function() o.Enabled = false; o:Destroy() end)
     end
 end
 
 local function isMyChar(o)
-    local lp = PL.LocalPlayer
     return lp ~= nil and lp.Character ~= nil and o:IsDescendantOf(lp.Character)
 end
 
@@ -150,16 +289,10 @@ local function cleanObj(o)
         return
     end
     if o:IsA("Sound") or o:IsA("SoundGroup") then
-        pcall(function()
-            o.Volume = 0
-            if o:IsA("Sound") then o.Playing = false end
-        end)
+        pcall(function() o.Volume = 0; if o:IsA("Sound") then o.Playing = false end end)
         return
     end
-    if o:IsA("SpecialMesh") then
-        pcall(function() o.TextureId = "" end)
-        return
-    end
+    if o:IsA("SpecialMesh") then pcall(function() o.TextureId = "" end); return end
     if o:IsA("Accessory") or o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") or o:IsA("CharacterMesh") then
         if not isMyChar(o) then pcall(function() o:Destroy() end) end
         return
@@ -167,8 +300,7 @@ local function cleanObj(o)
     if o:IsA("BasePart") then
         pcall(function()
             o.Material = Enum.Material.SmoothPlastic
-            o.Reflectance = 0
-            o.CastShadow = false
+            o.Reflectance = 0; o.CastShadow = false
             if o:IsA("MeshPart") then o.TextureID = "" end
         end)
     end
@@ -183,13 +315,13 @@ end
 
 pcall(function()
     for _, p in ipairs(PL:GetPlayers()) do
-        if p ~= PL.LocalPlayer then
+        if p ~= lp then
             if p.Character then task.spawn(stripOtherChar, p.Character) end
             p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
         end
     end
     PL.PlayerAdded:Connect(function(p)
-        if p ~= PL.LocalPlayer then
+        if p ~= lp then
             p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
         end
     end)
@@ -203,10 +335,7 @@ local function drain()
         while qh <= qt do
             local b = 0
             while qh <= qt and b < 40 do
-                local x = q[qh]
-                q[qh] = nil
-                qh = qh + 1
-                b = b + 1
+                local x = q[qh]; q[qh] = nil; qh = qh + 1; b = b + 1
                 cleanObj(x)
             end
             task.wait(0.05)
@@ -218,21 +347,14 @@ end
 local function want(d)
     if isFx(d) then return true end
     if d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") or d:IsA("BasePart")
-        or d:IsA("SpecialMesh") or d:IsA("Sound") or d:IsA("SoundGroup") then
-        return true
-    end
-    if d:IsA("Accessory") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") then
-        return true
-    end
+        or d:IsA("SpecialMesh") or d:IsA("Sound") or d:IsA("SoundGroup") then return true end
+    if d:IsA("Accessory") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") then return true end
     return false
 end
 
 local function skipTree(node)
     local p = node.Parent
-    if p and p.Name == "_WorldOrigin" and (node.Name == "Locations" or node.Name == "EnemySpawns") then
-        return true
-    end
-    return false
+    return p and p.Name == "_WorldOrigin" and (node.Name == "Locations" or node.Name == "EnemySpawns")
 end
 
 local function inProtectedOrigin(o)
@@ -247,44 +369,29 @@ end
 
 WS.DescendantAdded:Connect(function(d)
     if d and want(d) and not inProtectedOrigin(d) and (qt - qh) < 200 then
-        qt = qt + 1
-        q[qt] = d
-        drain()
+        qt = qt + 1; q[qt] = d; drain()
     end
 end)
 
 SS.DescendantAdded:Connect(function(d)
     if d:IsA("Sound") or d:IsA("SoundGroup") then
-        pcall(function()
-            d.Volume = 0
-            if d:IsA("Sound") then d.Playing = false end
-        end)
+        pcall(function() d.Volume = 0; if d:IsA("Sound") then d.Playing = false end end)
     end
 end)
 
 local function bfsClean(root, fxOnly)
     if not root then return end
-    local bfs = { root }
-    local h, t, ops = 1, 1, 0
+    local bfs, h, t, ops = { root }, 1, 1, 0
     while h <= t do
-        local nd = bfs[h]
-        bfs[h] = nil
-        h = h + 1
+        local nd = bfs[h]; bfs[h] = nil; h = h + 1
         if nd and nd.Parent and not skipTree(nd) then
             local ok, kids = pcall(nd.GetChildren, nd)
             if ok and kids then
                 for i = 1, #kids do
                     local c = kids[i]
                     if c and c.Parent and not skipTree(c) then
-                        if fxOnly then
-                            if isFx(c) then killFx(c) end
-                        else
-                            cleanObj(c)
-                        end
-                        if c.Parent then
-                            t = t + 1
-                            bfs[t] = c
-                        end
+                        if fxOnly then if isFx(c) then killFx(c) end else cleanObj(c) end
+                        if c.Parent then t = t + 1; bfs[t] = c end
                         ops = ops + 1
                         if ops >= 60 then ops = 0; task.wait(0.03) end
                     end
@@ -303,16 +410,8 @@ task.spawn(function()
     end)
 end)
 
--- Bộ đếm FPS đặt ở góc trên bên trái để không che bảng check đồ ở giữa
+-- Bộ đếm FPS to, cố định ở chính giữa phía trên
 task.spawn(function()
-    local lp = PL.LocalPlayer
-    local function getGuiParent()
-        local ok, g = pcall(function() return gethui and gethui() end)
-        if ok and g then return g end
-        if pcall(function() return CG.Name end) then return CG end
-        return lp and lp:WaitForChild("PlayerGui")
-    end
-
     local parentGui = getGuiParent()
     if not parentGui then return end
     local old = parentGui:FindFirstChild("UltraFpsGui")
@@ -322,26 +421,35 @@ task.spawn(function()
     sg.Name = "UltraFpsGui"
     sg.ResetOnSpawn = false
     sg.IgnoreGuiInset = true
-    sg.DisplayOrder = 100
+    sg.DisplayOrder = 999999
     sg.Parent = parentGui
 
     local box = Instance.new("Frame")
     box.Name = "FpsBox"
-    box.Size = UDim2.new(0, 120, 0, 30)
-    box.Position = UDim2.new(0, 14, 0, 18)
+    box.Size = UDim2.new(0, 220, 0, 56)
+    box.Position = UDim2.new(0.5, -110, 0, 18)
     box.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    box.BackgroundTransparency = 0.2
+    box.BackgroundTransparency = 0.15
     box.BorderSizePixel = 0
-    box.Active = true
-    box.Draggable = true
+    box.Active = false
+    box.Draggable = false
     box.Parent = sg
+
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 10)
+    corner.Parent = box
+
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 2
+    stroke.Color = Color3.fromRGB(0, 255, 0)
+    stroke.Parent = box
 
     local lbl = Instance.new("TextLabel")
     lbl.Name = "FpsLabel"
     lbl.Size = UDim2.new(1, 0, 1, 0)
     lbl.BackgroundTransparency = 1
-    lbl.Font = Enum.Font.SourceSansBold
-    lbl.TextSize = 18
+    lbl.Font = Enum.Font.GothamBlack
+    lbl.TextSize = 28
     lbl.TextColor3 = Color3.fromRGB(0, 255, 0)
     lbl.Text = "FPS: 0/" .. tostring(FPS_CAP)
     lbl.Parent = box
@@ -352,10 +460,8 @@ task.spawn(function()
         local now = os.clock()
         local dt = now - last
         if dt >= 0.5 then
-            local fps = math.floor((frames / dt) + 0.5)
-            lbl.Text = "FPS: " .. tostring(fps) .. "/" .. tostring(FPS_CAP)
-            frames = 0
-            last = now
+            lbl.Text = "FPS: " .. tostring(math.floor((frames / dt) + 0.5)) .. "/" .. tostring(FPS_CAP)
+            frames = 0; last = now
         end
     end)
 end)
