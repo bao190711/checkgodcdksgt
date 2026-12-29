@@ -14,258 +14,264 @@ local FPS_CAP = 15
 local SAVE_FILE = "check_acc_result.txt"
 
 local function getGuiTargets()
-    local targets = {}
-    local okH, h = pcall(function() return gethui and gethui() end)
-    if okH and h then table.insert(targets, h) end
-    if pcall(function() return CG.Name end) then table.insert(targets, CG) end
-    local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
-    if pg then table.insert(targets, pg) end
-    return targets
+	local targets = {}
+	local okH, h = pcall(function() return gethui and gethui() end)
+	if okH and h then table.insert(targets, h) end
+	if pcall(function() return CG.Name end) then table.insert(targets, CG) end
+	local pg = lp and lp:FindFirstChildOfClass("PlayerGui")
+	if pg then table.insert(targets, pg) end
+	return targets
 end
 
 local function mountGui(sg, name)
-    for _, parentGui in ipairs(getGuiTargets()) do
-        local old = parentGui:FindFirstChild(name)
-        if old then pcall(function() old:Destroy() end) end
-        local ok = pcall(function()
-            sg.Name = name
-            sg.ResetOnSpawn = false
-            sg.IgnoreGuiInset = true
-            sg.Parent = parentGui
-        end)
-        if ok and sg.Parent == parentGui then
-            return true
-        end
-    end
-    return false
+	for _, parentGui in ipairs(getGuiTargets()) do
+		local old = parentGui:FindFirstChild(name)
+		if old then pcall(function() old:Destroy() end) end
+		local ok = pcall(function()
+			sg.Name = name
+			sg.ResetOnSpawn = false
+			sg.IgnoreGuiInset = true
+			sg.Parent = parentGui
+		end)
+		if ok and sg.Parent == parentGui then
+			return true
+		end
+	end
+	return false
 end
 
 local uiRefs = {
-    visible = true,
-    hasCDK = false,
-    hasSGT = false,
-    hasGod = false,
-    checked = false,
+	visible = true,
+	hasCDK = false,
+	hasSGT = false,
+	hasGod = false,
+	checked = false,
 }
 
 local function setCheckVisible(state)
-    uiRefs.visible = state and true or false
-    if uiRefs.sg and uiRefs.sg.Parent then
-        uiRefs.sg.Enabled = uiRefs.visible
-    end
+	uiRefs.visible = state and true or false
+	if uiRefs.sg and uiRefs.sg.Parent then
+		uiRefs.sg.Enabled = uiRefs.visible
+	end
 end
 
 local function renderCheckUI(hasCDK, hasSGT, hasGod, isLoading)
-    uiRefs.hasCDK = hasCDK
-    uiRefs.hasSGT = hasSGT
-    uiRefs.hasGod = hasGod
-    uiRefs.checked = not isLoading
+	uiRefs.hasCDK = hasCDK
+	uiRefs.hasSGT = hasSGT
+	uiRefs.hasGod = hasGod
+	uiRefs.checked = not isLoading
 
-    local isFull = hasCDK and hasSGT and hasGod
+	local isFull = hasCDK and hasSGT and hasGod
 
-    if not uiRefs.sg or not uiRefs.sg.Parent then
-        local sg = Instance.new("ScreenGui")
-        sg.DisplayOrder = 1000000
-        sg.Enabled = uiRefs.visible
+	if not uiRefs.sg or not uiRefs.sg.Parent then
+		local sg = Instance.new("ScreenGui")
+		sg.DisplayOrder = 1000000
+		sg.Enabled = uiRefs.visible
 
-        local frame = Instance.new("Frame")
-        frame.Name = "Main"
-        frame.Size = UDim2.new(0, 290, 0, 128)
-        frame.Position = UDim2.new(1, -304, 0, 18)
-        frame.BorderSizePixel = 0
-        frame.Active = true
-        frame.Draggable = true
-        frame.Parent = sg
+		local frame = Instance.new("Frame")
+		frame.Name = "Main"
+		frame.Size = UDim2.new(0, 290, 0, 128)
+		frame.Position = UDim2.new(1, -304, 0, 18)
+		frame.BorderSizePixel = 0
+		frame.Active = true
+		frame.Draggable = true
+		frame.Parent = sg
 
-        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+		Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
 
-        local stroke = Instance.new("UIStroke")
-        stroke.Name = "Stroke"
-        stroke.Thickness = 3
-        stroke.Parent = frame
+		local stroke = Instance.new("UIStroke")
+		stroke.Name = "Stroke"
+		stroke.Thickness = 3
+		stroke.Parent = frame
 
-        local title = Instance.new("TextLabel")
-        title.Size = UDim2.new(1, -44, 0, 26)
-        title.Position = UDim2.new(0, 10, 0, 6)
-        title.BackgroundTransparency = 1
-        title.TextXAlignment = Enum.TextXAlignment.Left
-        title.Font = Enum.Font.GothamBlack
-        title.TextSize = 15
-        title.TextColor3 = Color3.new(1, 1, 1)
-        title.Text = "ACC: " .. lp.Name
-        title.Parent = frame
+		local title = Instance.new("TextLabel")
+		title.Size = UDim2.new(1, -44, 0, 26)
+		title.Position = UDim2.new(0, 10, 0, 6)
+		title.BackgroundTransparency = 1
+		title.TextXAlignment = Enum.TextXAlignment.Left
+		title.Font = Enum.Font.GothamBlack
+		title.TextSize = 15
+		title.TextColor3 = Color3.new(1, 1, 1)
+		title.Text = "ACC: " .. lp.Name
+		title.Parent = frame
 
-        local closeBtn = Instance.new("TextButton")
-        closeBtn.Size = UDim2.new(0, 26, 0, 26)
-        closeBtn.Position = UDim2.new(1, -34, 0, 6)
-        closeBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
-        closeBtn.Text = "X"
-        closeBtn.Font = Enum.Font.GothamBlack
-        closeBtn.TextSize = 14
-        closeBtn.TextColor3 = Color3.new(1, 1, 1)
-        closeBtn.Parent = frame
-        Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
-        closeBtn.MouseButton1Click:Connect(function()
-            setCheckVisible(false)
-        end)
+		local closeBtn = Instance.new("TextButton")
+		closeBtn.Size = UDim2.new(0, 26, 0, 26)
+		closeBtn.Position = UDim2.new(1, -34, 0, 6)
+		closeBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+		closeBtn.Text = "X"
+		closeBtn.Font = Enum.Font.GothamBlack
+		closeBtn.TextSize = 14
+		closeBtn.TextColor3 = Color3.new(1, 1, 1)
+		closeBtn.Parent = frame
+		Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 6)
+		closeBtn.MouseButton1Click:Connect(function()
+			setCheckVisible(false)
+		end)
 
-        local function makeBadge(key, idx)
-            local b = Instance.new("TextLabel")
-            b.Size = UDim2.new(0, 84, 0, 44)
-            b.Position = UDim2.new(0, 10 + (idx - 1) * 92, 0, 38)
-            b.Font = Enum.Font.GothamBlack
-            b.TextSize = 14
-            b.TextColor3 = Color3.new(1, 1, 1)
-            b.Text = key .. "\n..."
-            b.Parent = frame
-            Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
-            uiRefs[key] = b
-        end
+		local function makeBadge(key, idx)
+			local b = Instance.new("TextLabel")
+			b.Size = UDim2.new(0, 84, 0, 44)
+			b.Position = UDim2.new(0, 10 + (idx - 1) * 92, 0, 38)
+			b.Font = Enum.Font.GothamBlack
+			b.TextSize = 14
+			b.TextColor3 = Color3.new(1, 1, 1)
+			b.Text = key .. "\n..."
+			b.Parent = frame
+			Instance.new("UICorner", b).CornerRadius = UDim.new(0, 7)
+			uiRefs[key] = b
+		end
 
-        makeBadge("CDK", 1)
-        makeBadge("SGT", 2)
-        makeBadge("GOD", 3)
+		makeBadge("CDK", 1)
+		makeBadge("SGT", 2)
+		makeBadge("GOD", 3)
 
-        local footer = Instance.new("TextLabel")
-        footer.Size = UDim2.new(1, -20, 0, 28)
-        footer.Position = UDim2.new(0, 10, 0, 90)
-        footer.Font = Enum.Font.GothamBlack
-        footer.TextSize = 14
-        footer.TextColor3 = Color3.new(1, 1, 1)
-        footer.Text = "DANG CHECK..."
-        footer.Parent = frame
-        Instance.new("UICorner", footer).CornerRadius = UDim.new(0, 7)
+		local footer = Instance.new("TextLabel")
+		footer.Size = UDim2.new(1, -20, 0, 28)
+		footer.Position = UDim2.new(0, 10, 0, 90)
+		footer.Font = Enum.Font.GothamBlack
+		footer.TextSize = 14
+		footer.TextColor3 = Color3.new(1, 1, 1)
+		footer.Text = "DANG CHECK..."
+		footer.Parent = frame
+		Instance.new("UICorner", footer).CornerRadius = UDim.new(0, 7)
 
-        uiRefs.sg = sg
-        uiRefs.frame = frame
-        uiRefs.stroke = stroke
-        uiRefs.footer = footer
-        mountGui(sg, "CheckAccUI")
-    end
+		uiRefs.sg = sg
+		uiRefs.frame = frame
+		uiRefs.stroke = stroke
+		uiRefs.footer = footer
+		mountGui(sg, "CheckAccUI")
+	end
 
-    pcall(function()
-        uiRefs.frame.BackgroundColor3 = isFull and Color3.fromRGB(16, 48, 28) or Color3.fromRGB(28, 24, 30)
-        uiRefs.stroke.Color = isFull and Color3.fromRGB(46, 224, 110) or Color3.fromRGB(255, 78, 78)
+	pcall(function()
+		uiRefs.frame.BackgroundColor3 = isFull and Color3.fromRGB(16, 48, 28) or Color3.fromRGB(28, 24, 30)
+		uiRefs.stroke.Color = isFull and Color3.fromRGB(46, 224, 110) or Color3.fromRGB(255, 78, 78)
 
-        local map = { CDK = hasCDK, SGT = hasSGT, GOD = hasGod }
-        for k, ok in pairs(map) do
-            local b = uiRefs[k]
-            if b then
-                b.BackgroundColor3 = ok and Color3.fromRGB(34, 175, 85) or Color3.fromRGB(205, 52, 52)
-                b.Text = k .. "\n" .. (isLoading and "..." or (ok and "CO" or "CHUA"))
-            end
-        end
+		local map = { CDK = hasCDK, SGT = hasSGT, GOD = hasGod }
+		for k, ok in pairs(map) do
+			local b = uiRefs[k]
+			if b then
+				b.BackgroundColor3 = ok and Color3.fromRGB(34, 175, 85) or Color3.fromRGB(205, 52, 52)
+				b.Text = k .. "\n" .. (isLoading and "..." or (ok and "CO" or "CHUA"))
+			end
+		end
 
-        if isLoading then
-            uiRefs.footer.BackgroundColor3 = Color3.fromRGB(70, 70, 80)
-            uiRefs.footer.Text = "DANG CHECK..."
-        else
-            uiRefs.footer.BackgroundColor3 = isFull and Color3.fromRGB(30, 195, 92) or Color3.fromRGB(220, 65, 65)
-            uiRefs.footer.Text = isFull and "DU FULL 3 MON" or "CHUA DU - CON THIEU"
-        end
-    end)
+		if isLoading then
+			uiRefs.footer.BackgroundColor3 = Color3.fromRGB(70, 70, 80)
+			uiRefs.footer.Text = "DANG CHECK..."
+		else
+			uiRefs.footer.BackgroundColor3 = isFull and Color3.fromRGB(30, 195, 92) or Color3.fromRGB(220, 65, 65)
+			uiRefs.footer.Text = isFull and "DU FULL 3 MON" or "CHUA DU - CON THIEU"
+		end
+	end)
 end
 
 renderCheckUI(false, false, false, true)
 
+-- =========================================================
+-- 1. CHECK CDK / SGT / GODHUMAN + GHI FILE TXT
+-- =========================================================
 task.spawn(function()
-    task.wait(2)
+	task.wait(2)
 
-    local hasCDK, hasSGT, hasGod = false, false, false
+	local hasCDK, hasSGT, hasGod = false, false, false
 
-    local okInv, inv = pcall(function()
-        local remotes = RS:FindFirstChild("Remotes")
-        local commF = remotes and remotes:FindFirstChild("CommF_")
-        return commF and commF:InvokeServer("getInventory")
-    end)
+	local okInv, inv = pcall(function()
+		local remotes = RS:FindFirstChild("Remotes")
+		local commF = remotes and remotes:FindFirstChild("CommF_")
+		return commF and commF:InvokeServer("getInventory")
+	end)
 
-    if okInv and type(inv) == "table" then
-        for _, item in ipairs(inv) do
-            local name = tostring(item.Name or "")
-            if name == "Cursed Dual Katana" then hasCDK = true
-            elseif name == "Skull Guitar" then hasSGT = true
-            elseif name == "Godhuman" then hasGod = true end
-        end
-    end
+	if okInv and type(inv) == "table" then
+		for _, item in ipairs(inv) do
+			local name = tostring(item.Name or "")
+			if name == "Cursed Dual Katana" then hasCDK = true
+			elseif name == "Skull Guitar" then hasSGT = true
+			elseif name == "Godhuman" then hasGod = true end
+		end
+	end
 
-    local function scanContainer(c)
-        if not c then return end
-        for _, obj in ipairs(c:GetChildren()) do
-            if obj:IsA("Tool") then
-                if obj.Name == "Cursed Dual Katana" then hasCDK = true end
-                if obj.Name == "Skull Guitar" then hasSGT = true end
-                if obj.Name == "Godhuman" then hasGod = true end
-            end
-        end
-    end
+	local function scanContainer(c)
+		if not c then return end
+		for _, obj in ipairs(c:GetChildren()) do
+			if obj:IsA("Tool") then
+				if obj.Name == "Cursed Dual Katana" then hasCDK = true end
+				if obj.Name == "Skull Guitar" then hasSGT = true end
+				if obj.Name == "Godhuman" then hasGod = true end
+			end
+		end
+	end
 
-    scanContainer(lp:FindFirstChild("Backpack"))
-    scanContainer(lp.Character)
+	scanContainer(lp:FindFirstChild("Backpack"))
+	scanContainer(lp.Character)
 
-    if not hasGod then
-        pcall(function()
-            local remotes = RS:FindFirstChild("Remotes")
-            local commF = remotes and remotes:FindFirstChild("CommF_")
-            if commF then
-                local res = commF:InvokeServer("BuyGodhuman", true)
-                if res == 1 or tostring(res) == "1" then hasGod = true end
-            end
-        end)
-    end
+	if not hasGod then
+		pcall(function()
+			local remotes = RS:FindFirstChild("Remotes")
+			local commF = remotes and remotes:FindFirstChild("CommF_")
+			if commF then
+				local res = commF:InvokeServer("BuyGodhuman", true)
+				if res == 1 or tostring(res) == "1" then hasGod = true end
+			end
+		end)
+	end
 
-    renderCheckUI(hasCDK, hasSGT, hasGod, false)
+	renderCheckUI(hasCDK, hasSGT, hasGod, false)
 
-    if type(writefile) == "function" then
-        local isFull = hasCDK and hasSGT and hasGod
-        local line = string.format(
-            "[%s] CDK:%s | SGT:%s | GOD:%s | %s\n",
-            lp.Name,
-            hasCDK and "YES" or "NO",
-            hasSGT and "YES" or "NO",
-            hasGod and "YES" or "NO",
-            isFull and "FULL" or "NOT_FULL"
-        )
-        if type(appendfile) == "function" and type(isfile) == "function" and isfile(SAVE_FILE) then
-            pcall(appendfile, SAVE_FILE, line)
-        else
-            pcall(writefile, SAVE_FILE, line)
-        end
-    end
+	if type(writefile) == "function" then
+		local isFull = hasCDK and hasSGT and hasGod
+		local line = string.format(
+			"[%s] CDK:%s | SGT:%s | GOD:%s | %s\n",
+			lp.Name,
+			hasCDK and "YES" or "NO",
+			hasSGT and "YES" or "NO",
+			hasGod and "YES" or "NO",
+			isFull and "FULL" or "NOT_FULL"
+		)
+		if type(appendfile) == "function" and type(isfile) == "function" and isfile(SAVE_FILE) then
+			pcall(appendfile, SAVE_FILE, line)
+		else
+			pcall(writefile, SAVE_FILE, line)
+		end
+	end
 end)
 
+-- =========================================================
+-- 2. FIX LAG + MUTE + CAP 15 FPS + ANTI-AFK
+-- =========================================================
 local function applyMute()
-    pcall(function() UserSettings():GetService("UserGameSettings").MasterVolume = 0 end)
-    pcall(function() SS.RespectFilteringEnabled = true; SS.AmbientReverb = Enum.ReverbType.NoReverb end)
-    pcall(function()
-        for _, s in ipairs(SS:GetDescendants()) do
-            if s:IsA("Sound") then s.Volume = 0; s.Playing = false
-            elseif s:IsA("SoundGroup") then s.Volume = 0 end
-        end
-    end)
+	pcall(function() UserSettings():GetService("UserGameSettings").MasterVolume = 0 end)
+	pcall(function() SS.RespectFilteringEnabled = true; SS.AmbientReverb = Enum.ReverbType.NoReverb end)
+	pcall(function()
+		for _, s in ipairs(SS:GetDescendants()) do
+			if s:IsA("Sound") then s.Volume = 0; s.Playing = false
+			elseif s:IsA("SoundGroup") then s.Volume = 0 end
+		end
+	end)
 end
 
 local function applyFpsCap(cap)
-    pcall(function()
-        if type(setfpscap) == "function" then setfpscap(cap)
-        elseif type(set_fps_cap) == "function" then set_fps_cap(cap) end
-    end)
+	pcall(function()
+		if type(setfpscap) == "function" then setfpscap(cap)
+		elseif type(set_fps_cap) == "function" then set_fps_cap(cap) end
+	end)
 end
 
 local function applyLowGfx()
-    pcall(function()
-        local r = settings():GetService("RenderSettings")
-        r.QualityLevel = Enum.QualityLevel.Level01
-        pcall(function() r.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01 end)
-    end)
-    pcall(function()
-        LT.GlobalShadows = false
-        LT.FogEnd = 9e9
-        LT.Brightness = 2
-        for _, v in ipairs(LT:GetChildren()) do
-            if v:IsA("PostEffect") or v:IsA("Clouds") then pcall(function() v.Enabled = false end)
-            elseif v:IsA("Atmosphere") then pcall(function() v.Density = 0; v.Haze = 0 end) end
-        end
-    end)
+	pcall(function()
+		local r = settings():GetService("RenderSettings")
+		r.QualityLevel = Enum.QualityLevel.Level01
+		pcall(function() r.MeshPartDetailLevel = Enum.MeshPartDetailLevel.Level01 end)
+	end)
+	pcall(function()
+		LT.GlobalShadows = false
+		LT.FogEnd = 9e9
+		LT.Brightness = 2
+		for _, v in ipairs(LT:GetChildren()) do
+			if v:IsA("PostEffect") or v:IsA("Clouds") then pcall(function() v.Enabled = false end)
+			elseif v:IsA("Atmosphere") then pcall(function() v.Density = 0; v.Haze = 0 end) end
+		end
+	end)
 end
 
 applyMute()
@@ -273,254 +279,253 @@ applyFpsCap(FPS_CAP)
 applyLowGfx()
 
 pcall(function()
-    lp.Idled:Connect(function()
-        pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
-    end)
+	lp.Idled:Connect(function()
+		pcall(function() VU:CaptureController(); VU:ClickButton2(Vector2.new()) end)
+	end)
 end)
 
 pcall(function()
-    local T = WS:FindFirstChildOfClass("Terrain")
-    if T then
-        T.WaterWaveSize = 0; T.WaterWaveSpeed = 0
-        T.WaterReflectance = 0; T.WaterTransparency = 0
-        pcall(function() T.Decoration = false end)
-    end
+	local T = WS:FindFirstChildOfClass("Terrain")
+	if T then
+		T.WaterWaveSize = 0; T.WaterWaveSpeed = 0
+		T.WaterReflectance = 0; T.WaterTransparency = 0
+		pcall(function() T.Decoration = false end)
+	end
 end)
 
 pcall(function()
-    local ef = RS:FindFirstChild("Effect")
-    local ct = ef and ef:FindFirstChild("Container")
-    if ct then
-        for _, nm in ipairs({ "Death", "Respawn" }) do
-            local c = ct:FindFirstChild(nm)
-            if c then pcall(function() c:Destroy() end) end
-        end
-    end
+	local ef = RS:FindFirstChild("Effect")
+	local ct = ef and ef:FindFirstChild("Container")
+	if ct then
+		for _, nm in ipairs({ "Death", "Respawn" }) do
+			local c = ct:FindFirstChild(nm)
+			if c then pcall(function() c:Destroy() end) end
+		end
+	end
 end)
 
 local function isFx(o)
-    return o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Fire")
-        or o:IsA("Smoke") or o:IsA("Sparkles") or o:IsA("Explosion") or o:IsA("PointLight")
-        or o:IsA("SpotLight") or o:IsA("SurfaceLight")
+	return o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Fire")
+		or o:IsA("Smoke") or o:IsA("Sparkles") or o:IsA("Explosion") or o:IsA("PointLight")
+		or o:IsA("SpotLight") or o:IsA("SurfaceLight")
 end
 
 local function killFx(o)
-    if o:IsA("Explosion") then
-        pcall(function() o.BlastPressure = 0; o.BlastRadius = 0; o.Visible = false; o:Destroy() end)
-    else
-        pcall(function() o.Enabled = false; o:Destroy() end)
-    end
+	if o:IsA("Explosion") then
+		pcall(function() o.BlastPressure = 0; o.BlastRadius = 0; o.Visible = false; o:Destroy() end)
+	else
+		pcall(function() o.Enabled = false; o:Destroy() end)
+	end
 end
 
 local function isMyChar(o)
-    return lp ~= nil and lp.Character ~= nil and o:IsDescendantOf(lp.Character)
+	return lp ~= nil and lp.Character ~= nil and o:IsDescendantOf(lp.Character)
 end
 
 local function cleanObj(o)
-    if not o or not o.Parent then return end
-    if isFx(o) then killFx(o); return end
-    if o:IsA("Decal") or o:IsA("Texture") or o:IsA("SurfaceAppearance") then
-        if not isMyChar(o) then pcall(function() o:Destroy() end) end
-        return
-    end
-    if o:IsA("Sound") or o:IsA("SoundGroup") then
-        pcall(function() o.Volume = 0; if o:IsA("Sound") then o.Playing = false end end)
-        return
-    end
-    if o:IsA("SpecialMesh") then pcall(function() o.TextureId = "" end); return end
-    if o:IsA("Accessory") or o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") or o:IsA("CharacterMesh") then
-        if not isMyChar(o) then pcall(function() o:Destroy() end) end
-        return
-    end
-    if o:IsA("BasePart") then
-        pcall(function()
-            o.Material = Enum.Material.SmoothPlastic
-            o.Reflectance = 0; o.CastShadow = false
-            if o:IsA("MeshPart") then o.TextureID = "" end
-        end)
-    end
+	if not o or not o.Parent then return end
+	if isFx(o) then killFx(o); return end
+	if o:IsA("Decal") or o:IsA("Texture") or o:IsA("SurfaceAppearance") then
+		if not isMyChar(o) then pcall(function() o:Destroy() end) end
+		return
+	end
+	if o:IsA("Sound") or o:IsA("SoundGroup") then
+		pcall(function() o.Volume = 0; if o:IsA("Sound") then o.Playing = false end end)
+		return
+	end
+	if o:IsA("SpecialMesh") then pcall(function() o.TextureId = "" end); return end
+	if o:IsA("Accessory") or o:IsA("Shirt") or o:IsA("Pants") or o:IsA("ShirtGraphic") or o:IsA("CharacterMesh") then
+		if not isMyChar(o) then pcall(function() o:Destroy() end) end
+		return
+	end
+	if o:IsA("BasePart") then
+		pcall(function()
+			o.Material = Enum.Material.SmoothPlastic
+			o.Reflectance = 0; o.CastShadow = false
+			if o:IsA("MeshPart") then o.TextureID = "" end
+		end)
+	end
 end
 
 local function stripOtherChar(ch)
-    if not ch then return end
-    for _, d in ipairs(ch:GetDescendants()) do
-        if not isMyChar(d) then cleanObj(d) end
-    end
+	if not ch then return end
+	for _, d in ipairs(ch:GetDescendants()) do
+		if not isMyChar(d) then cleanObj(d) end
+	end
 end
 
 pcall(function()
-    for _, p in ipairs(PL:GetPlayers()) do
-        if p ~= lp then
-            if p.Character then task.spawn(stripOtherChar, p.Character) end
-            p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
-        end
-    end
-    PL.PlayerAdded:Connect(function(p)
-        if p ~= lp then
-            p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
-        end
-    end)
+	for _, p in ipairs(PL:GetPlayers()) do
+		if p ~= lp then
+			if p.Character then task.spawn(stripOtherChar, p.Character) end
+			p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
+		end
+	end
+	PL.PlayerAdded:Connect(function(p)
+		if p ~= lp then
+			p.CharacterAdded:Connect(function(c) task.wait(0.5); stripOtherChar(c) end)
+		end
+	end)
 end)
 
 local q, qh, qt, dr = {}, 1, 0, false
 local function drain()
-    if dr then return end
-    dr = true
-    task.spawn(function()
-        while qh <= qt do
-            local b = 0
-            while qh <= qt and b < 40 do
-                local x = q[qh]; q[qh] = nil; qh = qh + 1; b = b + 1
-                cleanObj(x)
-            end
-            task.wait(0.05)
-        end
-        qh, qt, dr = 1, 0, false
-    end)
+	if dr then return end
+	dr = true
+	task.spawn(function()
+		while qh <= qt do
+			local b = 0
+			while qh <= qt and b < 40 do
+				local x = q[qh]; q[qh] = nil; qh = qh + 1; b = b + 1
+				cleanObj(x)
+			end
+			task.wait(0.05)
+		end
+		qh, qt, dr = 1, 0, false
+	end)
 end
 
 local function want(d)
-    if isFx(d) then return true end
-    if d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") or d:IsA("BasePart")
-        or d:IsA("SpecialMesh") or d:IsA("Sound") or d:IsA("SoundGroup") then return true end
-    if d:IsA("Accessory") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") then return true end
-    return false
+	if isFx(d) then return true end
+	if d:IsA("Decal") or d:IsA("Texture") or d:IsA("SurfaceAppearance") or d:IsA("BasePart")
+		or d:IsA("SpecialMesh") or d:IsA("Sound") or d:IsA("SoundGroup") then return true end
+	if d:IsA("Accessory") or d:IsA("Shirt") or d:IsA("Pants") or d:IsA("ShirtGraphic") or d:IsA("CharacterMesh") then return true end
+	return false
 end
 
 local function skipTree(node)
-    local p = node.Parent
-    return p and p.Name == "_WorldOrigin" and (node.Name == "Locations" or node.Name == "EnemySpawns")
+	local p = node.Parent
+	return p and p.Name == "_WorldOrigin" and (node.Name == "Locations" or node.Name == "EnemySpawns")
 end
 
 local function inProtectedOrigin(o)
-    local wo = WS:FindFirstChild("_WorldOrigin")
-    if not wo then return false end
-    local l1 = wo:FindFirstChild("Locations")
-    if l1 and (o == l1 or o:IsDescendantOf(l1)) then return true end
-    local l2 = wo:FindFirstChild("EnemySpawns")
-    if l2 and (o == l2 or o:IsDescendantOf(l2)) then return true end
-    return false
+	local wo = WS:FindFirstChild("_WorldOrigin")
+	if not wo then return false end
+	local l1 = wo:FindFirstChild("Locations")
+	if l1 and (o == l1 or o:IsDescendantOf(l1)) then return true end
+	local l2 = wo:FindFirstChild("EnemySpawns")
+	if l2 and (o == l2 or o:IsDescendantOf(l2)) then return true end
+	return false
 end
 
 WS.DescendantAdded:Connect(function(d)
-    if d and want(d) and not inProtectedOrigin(d) and (qt - qh) < 200 then
-        qt = qt + 1; q[qt] = d; drain()
-    end
+	if d and want(d) and not inProtectedOrigin(d) and (qt - qh) < 200 then
+		qt = qt + 1; q[qt] = d; drain()
+	end
 end)
 
 SS.DescendantAdded:Connect(function(d)
-    if d:IsA("Sound") or d:IsA("SoundGroup") then
-        pcall(function() d.Volume = 0; if d:IsA("Sound") then d.Playing = false end end)
-    end
+	if d:IsA("Sound") or d:IsA("SoundGroup") then
+		pcall(function() d.Volume = 0; if d:IsA("Sound") then d.Playing = false end end)
+	end
 end)
 
 local function bfsClean(root, fxOnly)
-    if not root then return end
-    local bfs, h, t, ops = { root }, 1, 1, 0
-    while h <= t do
-        local nd = bfs[h]; bfs[h] = nil; h = h + 1
-        if nd and nd.Parent and not skipTree(nd) then
-            local ok, kids = pcall(nd.GetChildren, nd)
-            if ok and kids then
-                for i = 1, #kids do
-                    local c = kids[i]
-                    if c and c.Parent and not skipTree(c) then
-                        if fxOnly then if isFx(c) then killFx(c) end else cleanObj(c) end
-                        if c.Parent then t = t + 1; bfs[t] = c end
-                        ops = ops + 1
-                        if ops >= 60 then ops = 0; task.wait(0.03) end
-                    end
-                end
-            end
-        end
-    end
+	if not root then return end
+	local bfs, h, t, ops = { root }, 1, 1, 0
+	while h <= t do
+		local nd = bfs[h]; bfs[h] = nil; h = h + 1
+		if nd and nd.Parent and not skipTree(nd) then
+			local ok, kids = pcall(nd.GetChildren, nd)
+			if ok and kids then
+				for i = 1, #kids do
+					local c = kids[i]
+					if c and c.Parent and not skipTree(c) then
+						if fxOnly then if isFx(c) then killFx(c) end else cleanObj(c) end
+						if c.Parent then t = t + 1; bfs[t] = c end
+						ops = ops + 1
+						if ops >= 60 then ops = 0; task.wait(0.03) end
+					end
+				end
+			end
+		end
+	end
 end
 
 task.spawn(function()
-    pcall(function()
-        local ef = RS:FindFirstChild("Effect")
-        local ct = ef and ef:FindFirstChild("Container")
-        if ct then bfsClean(ct, true) end
-        bfsClean(WS, false)
-    end)
+	pcall(function()
+		local ef = RS:FindFirstChild("Effect")
+		local ct = ef and ef:FindFirstChild("Container")
+		if ct then bfsClean(ct, true) end
+		bfsClean(WS, false)
+	end)
 end)
 
--- Nut FPS 1 mau xanh la, nen dac 100%, chu tach net ro tren UMO
+-- =========================================================
+-- 3. NÚT FPS 2 DÒNG CHO REDFINGER (BẤM ĐỂ BẬT/TẮT CHECK)
+-- =========================================================
 task.spawn(function()
-    local sg = Instance.new("ScreenGui")
-    sg.DisplayOrder = 2147483647
+	local sg = Instance.new("ScreenGui")
+	sg.DisplayOrder = 2147483647
 
-    local btn = Instance.new("TextButton")
-    btn.Name = "FpsToggleBtn"
-    btn.Size = UDim2.new(0, 236, 0, 58)
-    btn.Position = UDim2.new(0.5, -118, 0, 14)
-    btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    btn.BackgroundTransparency = 0
-    btn.BorderSizePixel = 0
-    btn.AutoButtonColor = false
-    btn.Active = true
-    btn.Draggable = false
-    btn.Font = Enum.Font.RobotoMono
-    btn.TextScaled = true
-    btn.TextWrapped = false
-    btn.TextColor3 = Color3.fromRGB(0, 255, 0)
-    btn.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-    btn.TextStrokeTransparency = 0
-    btn.Text = "FPS 0/15"
-    btn.Parent = sg
+	local btn = Instance.new("TextButton")
+	btn.Name = "FpsToggleBtn"
+	btn.Size = UDim2.new(0, 156, 0, 72)
+	btn.Position = UDim2.new(0.5, -78, 0, 12)
+	btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+	btn.BackgroundTransparency = 0
+	btn.BorderSizePixel = 0
+	btn.AutoButtonColor = false
+	btn.Active = true
+	btn.Draggable = false
+	btn.Text = ""
+	btn.Parent = sg
+	Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 12)
 
-    local pad = Instance.new("UIPadding")
-    pad.PaddingLeft = UDim.new(0, 10)
-    pad.PaddingRight = UDim.new(0, 10)
-    pad.PaddingTop = UDim.new(0, 8)
-    pad.PaddingBottom = UDim.new(0, 8)
-    pad.Parent = btn
+	local lblTitle = Instance.new("TextLabel")
+	lblTitle.Size = UDim2.new(1, 0, 0, 18)
+	lblTitle.Position = UDim2.new(0, 0, 0, 6)
+	lblTitle.BackgroundTransparency = 1
+	lblTitle.Font = Enum.Font.GothamBold
+	lblTitle.TextSize = 14
+	lblTitle.TextColor3 = Color3.fromRGB(180, 180, 180)
+	lblTitle.Text = "FPS"
+	lblTitle.Parent = btn
 
-    local sizeConstraint = Instance.new("UITextSizeConstraint")
-    sizeConstraint.MinTextSize = 18
-    sizeConstraint.MaxTextSize = 34
-    sizeConstraint.Parent = btn
+	local lblNum = Instance.new("TextLabel")
+	lblNum.Size = UDim2.new(1, 0, 0, 44)
+	lblNum.Position = UDim2.new(0, 0, 0, 24)
+	lblNum.BackgroundTransparency = 1
+	lblNum.Font = Enum.Font.GothamBlack
+	lblNum.TextSize = 40
+	lblNum.TextColor3 = Color3.fromRGB(255, 255, 255)
+	lblNum.Text = "0"
+	lblNum.Parent = btn
 
-    Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
-    local stroke = Instance.new("UIStroke")
-    stroke.Thickness = 2
-    stroke.Color = Color3.fromRGB(0, 255, 0)
-    stroke.Parent = btn
+	local lastClick = 0
+	local function togglePanel()
+		local now = os.clock()
+		if (now - lastClick) < 0.2 then return end
+		lastClick = now
+		if not uiRefs.sg or not uiRefs.sg.Parent then
+			renderCheckUI(uiRefs.hasCDK, uiRefs.hasSGT, uiRefs.hasGod, not uiRefs.checked)
+			setCheckVisible(true)
+		else
+			setCheckVisible(not uiRefs.visible)
+		end
+	end
 
-    local lastClick = 0
-    local function togglePanel()
-        local now = os.clock()
-        if (now - lastClick) < 0.2 then return end
-        lastClick = now
-        if not uiRefs.sg or not uiRefs.sg.Parent then
-            renderCheckUI(uiRefs.hasCDK, uiRefs.hasSGT, uiRefs.hasGod, not uiRefs.checked)
-            setCheckVisible(true)
-        else
-            setCheckVisible(not uiRefs.visible)
-        end
-    end
+	btn.Activated:Connect(togglePanel)
+	btn.MouseButton1Click:Connect(togglePanel)
 
-    btn.Activated:Connect(togglePanel)
-    btn.MouseButton1Click:Connect(togglePanel)
+	mountGui(sg, "UltraFpsGui")
 
-    mountGui(sg, "UltraFpsGui")
-
-    local frames, last = 0, os.clock()
-    RNS.RenderStepped:Connect(function()
-        frames = frames + 1
-        local now = os.clock()
-        local dt = now - last
-        if dt >= 0.5 then
-            btn.Text = "FPS " .. tostring(math.floor((frames / dt) + 0.5)) .. "/" .. tostring(FPS_CAP)
-            frames = 0; last = now
-        end
-    end)
+	local frames, last = 0, os.clock()
+	RNS.RenderStepped:Connect(function()
+		frames = frames + 1
+		local now = os.clock()
+		local dt = now - last
+		if dt >= 0.5 then
+			lblNum.Text = tostring(math.floor((frames / dt) + 0.5))
+			frames = 0; last = now
+		end
+	end)
 end)
 
 task.spawn(function()
-    while task.wait(20) do
-        applyLowGfx()
-        applyFpsCap(FPS_CAP)
-        applyMute()
-    end
+	while task.wait(20) do
+		applyLowGfx()
+		applyFpsCap(FPS_CAP)
+		applyMute()
+	end
 end)
