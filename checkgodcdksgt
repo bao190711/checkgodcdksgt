@@ -11,6 +11,7 @@ local SS = game:GetService("SoundService")
 local lp = PL.LocalPlayer
 
 local FPS_CAP = 15
+local CHECK_INTERVAL = 180 -- Bao lâu check lại 1 lần (giây)
 local SAVE_FILE = "check_acc_result.txt"
 
 local function getGuiTargets()
@@ -169,63 +170,79 @@ end
 renderCheckUI(false, false, false, true)
 
 -- =========================================================
--- 1. CHECK CDK / SGT / GODHUMAN + GHI FILE TXT
+-- 1. CHECK CDK / SGT / GODHUMAN (LẶP MỖI 180 GIÂY)
 -- =========================================================
 task.spawn(function()
-	task.wait(2)
+	local everCDK, everSGT, everGod = false, false, false
+	local lastSignature = ""
+	local hasSavedFull = false
 
-	local hasCDK, hasSGT, hasGod = false, false, false
-
-	local okInv, inv = pcall(function()
-		local remotes = RS:FindFirstChild("Remotes")
-		local commF = remotes and remotes:FindFirstChild("CommF_")
-		return commF and commF:InvokeServer("getInventory")
-	end)
-
-	if okInv and type(inv) == "table" then
-		for _, item in ipairs(inv) do
-			local name = tostring(item.Name or "")
-			if name == "Cursed Dual Katana" then hasCDK = true
-			elseif name == "Skull Guitar" then hasSGT = true
-			elseif name == "Godhuman" then hasGod = true end
+	local function matchName(raw)
+		local n = string.lower(tostring(raw or ""))
+		if n == "cursed dual katana" or n:find("cdk", 1, true) then
+			everCDK = true
+		elseif n == "skull guitar" or n:find("soul guitar", 1, true) or n:find("sgt", 1, true) then
+			everSGT = true
+		elseif n == "godhuman" or n:find("god human", 1, true) then
+			everGod = true
 		end
 	end
 
-	local function scanContainer(c)
-		if not c then return end
-		for _, obj in ipairs(c:GetChildren()) do
-			if obj:IsA("Tool") then
-				if obj.Name == "Cursed Dual Katana" then hasCDK = true end
-				if obj.Name == "Skull Guitar" then hasSGT = true end
-				if obj.Name == "Godhuman" then hasGod = true end
-			end
-		end
-	end
-
-	scanContainer(lp:FindFirstChild("Backpack"))
-	scanContainer(lp.Character)
-
-	if not hasGod then
-		pcall(function()
+	local function scanOnce()
+		local okInv, inv = pcall(function()
 			local remotes = RS:FindFirstChild("Remotes")
 			local commF = remotes and remotes:FindFirstChild("CommF_")
-			if commF then
-				local res = commF:InvokeServer("BuyGodhuman", true)
-				if res == 1 or tostring(res) == "1" then hasGod = true end
-			end
+			return commF and commF:InvokeServer("getInventory")
 		end)
+
+		if okInv and type(inv) == "table" then
+			for _, item in ipairs(inv) do
+				if type(item) == "table" then
+					matchName(item.Name or item.name)
+				end
+			end
+		end
+
+		for _, container in ipairs({ lp:FindFirstChild("Backpack"), lp.Character }) do
+			if container then
+				for _, obj in ipairs(container:GetChildren()) do
+					if obj:IsA("Tool") then
+						matchName(obj.Name)
+					end
+				end
+			end
+		end
+
+		if not everGod then
+			pcall(function()
+				local remotes = RS:FindFirstChild("Remotes")
+				local commF = remotes and remotes:FindFirstChild("CommF_")
+				if commF then
+					local res = commF:InvokeServer("BuyGodhuman", true)
+					if res == 1 or tostring(res) == "1" then
+						everGod = true
+					end
+				end
+			end)
+		end
 	end
 
-	renderCheckUI(hasCDK, hasSGT, hasGod, false)
+	local function saveResult(force)
+		if type(writefile) ~= "function" then return end
+		local isFull = everCDK and everSGT and everGod
+		local sig = string.format("%s|%s|%s", tostring(everCDK), tostring(everSGT), tostring(everGod))
+		if not force and sig == lastSignature then return end
+		if isFull and hasSavedFull then return end
 
-	if type(writefile) == "function" then
-		local isFull = hasCDK and hasSGT and hasGod
+		lastSignature = sig
+		if isFull then hasSavedFull = true end
+
 		local line = string.format(
 			"[%s] CDK:%s | SGT:%s | GOD:%s | %s\n",
 			lp.Name,
-			hasCDK and "YES" or "NO",
-			hasSGT and "YES" or "NO",
-			hasGod and "YES" or "NO",
+			everCDK and "YES" or "NO",
+			everSGT and "YES" or "NO",
+			everGod and "YES" or "NO",
 			isFull and "FULL" or "NOT_FULL"
 		)
 		if type(appendfile) == "function" and type(isfile) == "function" and isfile(SAVE_FILE) then
@@ -233,6 +250,19 @@ task.spawn(function()
 		else
 			pcall(writefile, SAVE_FILE, line)
 		end
+	end
+
+	task.wait(2)
+	while true do
+		scanOnce()
+		local isFull = everCDK and everSGT and everGod
+		renderCheckUI(everCDK, everSGT, everGod, false)
+		saveResult(false)
+
+		if isFull then
+			break
+		end
+		task.wait(CHECK_INTERVAL)
 	end
 end)
 
