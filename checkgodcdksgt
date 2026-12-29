@@ -168,7 +168,6 @@ end
 
 renderCheckUI(false, false, false, true)
 
--- Quet do va cap nhat lai bang + ghi log
 task.spawn(function()
     task.wait(2)
 
@@ -234,7 +233,6 @@ task.spawn(function()
     end
 end)
 
--- Fix lag + mute + cap 15 FPS + anti-AFK
 local function applyMute()
     pcall(function() UserSettings():GetService("UserGameSettings").MasterVolume = 0 end)
     pcall(function() SS.RespectFilteringEnabled = true; SS.AmbientReverb = Enum.ReverbType.NoReverb end)
@@ -447,28 +445,41 @@ task.spawn(function()
     end)
 end)
 
--- Nut FPS 1 mau xanh la, nen dac + vien chu den de khong bi lan toast game
+-- Nut FPS 1 mau xanh la, nen dac 100%, chu tach net ro tren UMO
 task.spawn(function()
     local sg = Instance.new("ScreenGui")
     sg.DisplayOrder = 2147483647
 
     local btn = Instance.new("TextButton")
     btn.Name = "FpsToggleBtn"
-    btn.Size = UDim2.new(0, 190, 0, 48)
-    btn.Position = UDim2.new(0.5, -95, 0, 16)
-    btn.BackgroundColor3 = Color3.fromRGB(8, 10, 8)
-    btn.BackgroundTransparency = 0.05
+    btn.Size = UDim2.new(0, 236, 0, 58)
+    btn.Position = UDim2.new(0.5, -118, 0, 14)
+    btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+    btn.BackgroundTransparency = 0
     btn.BorderSizePixel = 0
     btn.AutoButtonColor = false
     btn.Active = true
     btn.Draggable = false
-    btn.Font = Enum.Font.GothamBlack
-    btn.TextSize = 22
+    btn.Font = Enum.Font.RobotoMono
+    btn.TextScaled = true
+    btn.TextWrapped = false
     btn.TextColor3 = Color3.fromRGB(0, 255, 0)
     btn.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
     btn.TextStrokeTransparency = 0
-    btn.Text = "FPS: 0/" .. tostring(FPS_CAP)
+    btn.Text = "FPS 0/15"
     btn.Parent = sg
+
+    local pad = Instance.new("UIPadding")
+    pad.PaddingLeft = UDim.new(0, 10)
+    pad.PaddingRight = UDim.new(0, 10)
+    pad.PaddingTop = UDim.new(0, 8)
+    pad.PaddingBottom = UDim.new(0, 8)
+    pad.Parent = btn
+
+    local sizeConstraint = Instance.new("UITextSizeConstraint")
+    sizeConstraint.MinTextSize = 18
+    sizeConstraint.MaxTextSize = 34
+    sizeConstraint.Parent = btn
 
     Instance.new("UICorner", btn).CornerRadius = UDim.new(0, 10)
     local stroke = Instance.new("UIStroke")
@@ -500,7 +511,7 @@ task.spawn(function()
         local now = os.clock()
         local dt = now - last
         if dt >= 0.5 then
-            btn.Text = "FPS: " .. tostring(math.floor((frames / dt) + 0.5)) .. "/" .. tostring(FPS_CAP)
+            btn.Text = "FPS " .. tostring(math.floor((frames / dt) + 0.5)) .. "/" .. tostring(FPS_CAP)
             frames = 0; last = now
         end
     end)
