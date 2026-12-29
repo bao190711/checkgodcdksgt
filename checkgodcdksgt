@@ -48,25 +48,11 @@ local uiRefs = {
     checked = false,
 }
 
-local function syncFpsButtonState()
-    local btn = uiRefs.fpsBtn
-    local stroke = uiRefs.fpsStroke
-    if not btn then return end
-    if uiRefs.visible then
-        if stroke then stroke.Color = Color3.fromRGB(0, 255, 0) end
-        btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    else
-        if stroke then stroke.Color = Color3.fromRGB(255, 190, 40) end
-        btn.BackgroundColor3 = Color3.fromRGB(25, 25, 30)
-    end
-end
-
 local function setCheckVisible(state)
     uiRefs.visible = state and true or false
     if uiRefs.sg and uiRefs.sg.Parent then
         uiRefs.sg.Enabled = uiRefs.visible
     end
-    syncFpsButtonState()
 end
 
 local function renderCheckUI(hasCDK, hasSGT, hasGod, isLoading)
@@ -461,7 +447,7 @@ task.spawn(function()
     end)
 end)
 
--- Nút FPS to cố định ở giữa trên: bấm để bật/tắt bảng GOD / CDK / SGT
+-- Nút FPS 1 màu xanh lá như cũ ở giữa trên: bấm để bật/tắt bảng GOD / CDK / SGT
 task.spawn(function()
     local sg = Instance.new("ScreenGui")
     sg.DisplayOrder = 999999
@@ -487,10 +473,6 @@ task.spawn(function()
     stroke.Thickness = 2
     stroke.Color = Color3.fromRGB(0, 255, 0)
     stroke.Parent = btn
-
-    uiRefs.fpsBtn = btn
-    uiRefs.fpsStroke = stroke
-    syncFpsButtonState()
 
     local lastClick = 0
     local function togglePanel()
