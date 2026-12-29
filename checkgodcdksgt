@@ -1,0 +1,203 @@
+repeat task.wait() until game:IsLoaded() and game.Players.LocalPlayer
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local HttpService = game:GetService("HttpService")
+local CoreGui = game:GetService("CoreGui")
+
+local lp = Players.LocalPlayer
+
+-- Cấu hình tùy chọn
+local WEBHOOK_URL = "" -- Dán Discord Webhook vào đây nếu muốn báo về Discord, để trống để tắt
+local SAVE_FILE = "check_acc_result.txt" -- Tên file lưu kết quả
+
+-- Hàm kiểm tra đồ trong Inventory, Backpack và Character
+local function CheckItems()
+    local hasCDK = false
+    local hasSGT = false
+    local hasGodhuman = false
+
+    -- 1. Kiểm tra qua CommF_ getInventory
+    local ok, inv = pcall(function()
+        return ReplicatedStorage.Remotes.CommF_:InvokeServer("getInventory")
+    end)
+
+    if ok and type(inv) == "table" then
+        for _, item in ipairs(inv) do
+            local name = tostring(item.Name or "")
+            if name == "Cursed Dual Katana" then
+                hasCDK = true
+            elseif name == "Skull Guitar" then
+                hasSGT = true
+            elseif name == "Godhuman" then
+                hasGodhuman = true
+            end
+        end
+    end
+
+    -- 2. Quét dự phòng trong Backpack và Character
+    local function ScanContainer(container)
+        if not container then return end
+        for _, obj in ipairs(container:GetChildren()) do
+            if obj:IsA("Tool") then
+                if obj.Name == "Cursed Dual Katana" then hasCDK = true end
+                if obj.Name == "Skull Guitar" then hasSGT = true end
+                if obj.Name == "Godhuman" then hasGodhuman = true end
+            end
+        end
+    end
+
+    ScanContainer(lp:FindFirstChild("Backpack"))
+    ScanContainer(lp.Character)
+
+    return hasCDK, hasSGT, hasGodhuman
+end
+
+local hasCDK, hasSGT, hasGodhuman = CheckItems()
+local isFull = hasCDK and hasSGT and hasGodhuman
+
+local statusText = string.format(
+    "Acc: %s\nCDK: %s | SGT: %s | Godhuman: %s\nTổng kết: %s",
+    lp.Name,
+    hasCDK and "CO" or "CHUA",
+    hasSGT and "CO" or "CHUA",
+    hasGodhuman and "CO" or "CHUA",
+    isFull and "DU FULL 3 MON" or "THIEU"
+)
+
+print(statusText)
+
+-- Lưu ra file txt
+if type(writefile) == "function" then
+    local line = string.format(
+        "[%s] CDK:%s | SGT:%s | GOD:%s | %s\n",
+        lp.Name,
+        hasCDK and "YES" or "NO",
+        hasSGT and "YES" or "NO",
+        hasGodhuman and "YES" or "NO",
+        isFull and "FULL" or "NOT_FULL"
+    )
+    if type(appendfile) == "function" and type(isfile) == "function" and isfile(SAVE_FILE) then
+        pcall(appendfile, SAVE_FILE, line)
+    else
+        pcall(writefile, SAVE_FILE, line)
+    end
+end
+
+-- Gửi Discord Webhook (nếu có điền URL)
+if WEBHOOK_URL ~= "" then
+    local req = request or http_request or (syn and syn.request)
+    if req then
+        pcall(function()
+            req({
+                Url = WEBHOOK_URL,
+                Method = "POST",
+                Headers = { ["Content-Type"] = "application/json" },
+                Body = HttpService:JSONEncode({
+                    content = "```text\n" .. statusText .. "\n```"
+                })
+            })
+        end)
+    end
+end
+
+-- Hiện bảng kết quả SIÊU RÕ trên màn hình
+pcall(function()
+    if CoreGui:FindFirstChild("CheckAccUI") then
+        CoreGui.CheckAccUI:Destroy()
+    end
+
+    local sg = Instance.new("ScreenGui")
+    sg.Name = "CheckAccUI"
+    sg.ResetOnSpawn = false
+    sg.IgnoreGuiInset = true
+    sg.Parent = CoreGui
+
+    -- Khung chính
+    local frame = Instance.new("Frame")
+    frame.Size = UDim2.new(0, 380, 0, 155)
+    frame.Position = UDim2.new(0.5, -190, 0, 18)
+    frame.BackgroundColor3 = isFull and Color3.fromRGB(16, 48, 28) or Color3.fromRGB(28, 24, 30)
+    frame.BorderSizePixel = 0
+    frame.Active = true
+    frame.Draggable = true -- Kéo thả được trên màn hình
+    frame.Parent = sg
+
+    -- Bo góc
+    local corner = Instance.new("UICorner")
+    corner.CornerRadius = UDim.new(0, 12)
+    corner.Parent = frame
+
+    -- Viền sáng nổi bật
+    local stroke = Instance.new("UIStroke")
+    stroke.Thickness = 3
+    stroke.Color = isFull and Color3.fromRGB(46, 224, 110) or Color3.fromRGB(255, 78, 78)
+    stroke.Parent = frame
+
+    -- Tiêu đề tên acc
+    local title = Instance.new("TextLabel")
+    title.Size = UDim2.new(1, -50, 0, 34)
+    title.Position = UDim2.new(0, 14, 0, 8)
+    title.BackgroundTransparency = 1
+    title.TextXAlignment = Enum.TextXAlignment.Left
+    title.Font = Enum.Font.GothamBlack
+    title.TextSize = 20
+    title.TextColor3 = Color3.fromRGB(255, 255, 255)
+    title.Text = "ACC: " .. lp.Name
+    title.Parent = frame
+
+    -- Nút tắt X
+    local closeBtn = Instance.new("TextButton")
+    closeBtn.Size = UDim2.new(0, 30, 0, 30)
+    closeBtn.Position = UDim2.new(1, -38, 0, 8)
+    closeBtn.BackgroundColor3 = Color3.fromRGB(55, 55, 65)
+    closeBtn.Text = "X"
+    closeBtn.Font = Enum.Font.GothamBlack
+    closeBtn.TextSize = 16
+    closeBtn.TextColor3 = Color3.new(1, 1, 1)
+    closeBtn.Parent = frame
+
+    local btnCorner = Instance.new("UICorner")
+    btnCorner.CornerRadius = UDim.new(0, 6)
+    btnCorner.Parent = closeBtn
+
+    closeBtn.MouseButton1Click:Connect(function()
+        sg:Destroy()
+    end)
+
+    -- Hàm tạo 3 ô trạng thái CDK / SGT / GOD
+    local function CreateBadge(text, ok, index)
+        local badge = Instance.new("TextLabel")
+        badge.Size = UDim2.new(0, 112, 0, 52)
+        badge.Position = UDim2.new(0, 14 + (index - 1) * 120, 0, 48)
+        badge.BackgroundColor3 = ok and Color3.fromRGB(34, 175, 85) or Color3.fromRGB(205, 52, 52)
+        badge.Font = Enum.Font.GothamBlack
+        badge.TextSize = 18
+        badge.TextColor3 = Color3.new(1, 1, 1)
+        badge.Text = text .. "\n" .. (ok and "CO" or "CHUA")
+        badge.Parent = frame
+
+        local bCorner = Instance.new("UICorner")
+        bCorner.CornerRadius = UDim.new(0, 8)
+        bCorner.Parent = badge
+    end
+
+    CreateBadge("CDK", hasCDK, 1)
+    CreateBadge("SGT", hasSGT, 2)
+    CreateBadge("GOD", hasGodhuman, 3)
+
+    -- Thanh tổng kết to bên dưới
+    local footer = Instance.new("TextLabel")
+    footer.Size = UDim2.new(1, -28, 0, 36)
+    footer.Position = UDim2.new(0, 14, 0, 108)
+    footer.BackgroundColor3 = isFull and Color3.fromRGB(30, 195, 92) or Color3.fromRGB(220, 65, 65)
+    footer.Font = Enum.Font.GothamBlack
+    footer.TextSize = 19
+    footer.TextColor3 = Color3.new(1, 1, 1)
+    footer.Text = isFull and "DU FULL 3 MON" or "CHUA DU - CON THIEU"
+    footer.Parent = frame
+
+    local fCorner = Instance.new("UICorner")
+    fCorner.CornerRadius = UDim.new(0, 8)
+    fCorner.Parent = footer
+end)
