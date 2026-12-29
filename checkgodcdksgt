@@ -168,7 +168,7 @@ end
 
 renderCheckUI(false, false, false, true)
 
--- Quét đồ và cập nhật lại bảng + ghi log
+-- Quet do va cap nhat lai bang + ghi log
 task.spawn(function()
     task.wait(2)
 
@@ -447,24 +447,26 @@ task.spawn(function()
     end)
 end)
 
--- Nút FPS 1 màu xanh lá như cũ ở giữa trên: bấm để bật/tắt bảng GOD / CDK / SGT
+-- Nut FPS 1 mau xanh la, nen dac + vien chu den de khong bi lan toast game
 task.spawn(function()
     local sg = Instance.new("ScreenGui")
-    sg.DisplayOrder = 999999
+    sg.DisplayOrder = 2147483647
 
     local btn = Instance.new("TextButton")
     btn.Name = "FpsToggleBtn"
-    btn.Size = UDim2.new(0, 220, 0, 56)
-    btn.Position = UDim2.new(0.5, -110, 0, 18)
-    btn.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
-    btn.BackgroundTransparency = 0.15
+    btn.Size = UDim2.new(0, 190, 0, 48)
+    btn.Position = UDim2.new(0.5, -95, 0, 16)
+    btn.BackgroundColor3 = Color3.fromRGB(8, 10, 8)
+    btn.BackgroundTransparency = 0.05
     btn.BorderSizePixel = 0
     btn.AutoButtonColor = false
     btn.Active = true
     btn.Draggable = false
     btn.Font = Enum.Font.GothamBlack
-    btn.TextSize = 28
+    btn.TextSize = 22
     btn.TextColor3 = Color3.fromRGB(0, 255, 0)
+    btn.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+    btn.TextStrokeTransparency = 0
     btn.Text = "FPS: 0/" .. tostring(FPS_CAP)
     btn.Parent = sg
 
