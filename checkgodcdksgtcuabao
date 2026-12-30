@@ -170,7 +170,7 @@ end
 renderCheckUI(false, false, false, true)
 
 -- =========================================================
--- 1. CHECK CDK / SGT / GODHUMAN (QUÉT SÂU + LẶP 180S)
+-- 1. CHECK CDK / SGT / GODHUMAN (QUÉT SÂU + getInventoryWeapons)
 -- =========================================================
 task.spawn(function()
 	local everCDK, everSGT, everGod = false, false, false
@@ -183,7 +183,7 @@ task.spawn(function()
 		if n == "cursed dual katana" or n:find("cursed dual", 1, true) or n:find("cdk", 1, true) then
 			everCDK = true
 		end
-		if n == "skull guitar" or n == "soul guitar" or n:find("skull guitar", 1, true) or n:find("soul guitar", 1, true) or n:find("sgt", 1, true) then
+		if n == "skull guitar" or n == "soul guitar" or n:find("skull guitar", 1, true) or n:find("soul guitar", 1, true) or n:find("guitar", 1, true) or n:find("sgt", 1, true) then
 			everSGT = true
 		end
 		if n == "godhuman" or n:find("god human", 1, true) or n:find("godhuman", 1, true) then
@@ -208,11 +208,13 @@ task.spawn(function()
 		local commF = remotes and remotes:FindFirstChild("CommF_")
 
 		if commF then
-			local okInv, inv = pcall(function()
-				return commF:InvokeServer("getInventory")
-			end)
-			if okInv and type(inv) == "table" then
-				scanTableDeep(inv, 1)
+			for _, remoteArg in ipairs({ "getInventory", "getInventoryWeapons" }) do
+				local okInv, inv = pcall(function()
+					return commF:InvokeServer(remoteArg)
+				end)
+				if okInv and type(inv) == "table" then
+					scanTableDeep(inv, 1)
+				end
 			end
 		end
 
